@@ -5,7 +5,7 @@
 'use strict';
 
 /* วางลิงก์ Web App ที่ deploy จาก Google Script (…/exec) ตรงนี้ */
-const SELLER_API_URL = 'PASTE_YOUR_APPS_SCRIPT_EXEC_URL_HERE';
+const SELLER_API_URL = 'https://script.google.com/macros/s/AKfycbwuZ4G0lXDyU2rkUBfjJgU9krwIm4cuO2iMj-FVId7SRtTAn-4ubEQp6cV__rXjMPUT/exec';
 
 const sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
 const $ = sel => document.querySelector(sel);
