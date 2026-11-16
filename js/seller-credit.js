@@ -149,7 +149,10 @@ async function renderList(root) {
   root.innerHTML = `
     <div class="sc-intro">
       <i class="ph-fill ph-shield-check"></i>
-      <p>ตรวจสอบรหัสสมาชิกผู้ขาย (TWB...) ก่อนซื้อขาย และช่วยกันให้คะแนน/คอมเมนต์ตามประสบการณ์จริง เพื่อความปลอดภัยของทุกคนในกลุ่ม</p>
+      <div>
+        <p>ตรวจสอบรหัสสมาชิกผู้ขาย (TWB...) ก่อนซื้อขาย และช่วยกันให้คะแนน/คอมเมนต์ตามประสบการณ์จริง เพื่อความปลอดภัยของทุกคนในกลุ่ม</p>
+        <a class="btn primary sc-apply-btn" href="${SELLER_API_URL}?page=register" target="_blank" rel="noopener"><i class="ph-fill ph-identification-badge"></i>สมัครรหัสสมาชิก</a>
+      </div>
     </div>
     <input type="search" class="stats-search" id="sc-search" placeholder="ค้นหาชื่อ / เฟซบุ๊ก / รหัสสมาชิก...">
     <div id="sc-list-body"></div>`;
