@@ -329,7 +329,7 @@ async function renderOverview(root) {
       <button type="button" class="mb-qa-tile" id="qa-collection"><i class="ph-fill ph-squares-four"></i><span>ด้วงของฉัน</span></button>
       <button type="button" class="mb-qa-tile" id="qa-map"><i class="ph-fill ph-map-trifold"></i><span>แผนที่สำรวจ</span></button>
       <button type="button" class="mb-qa-tile" id="qa-mission"><i class="ph-fill ph-target"></i><span>ภารกิจ</span></button>
-      <button type="button" class="mb-qa-tile" id="qa-market"><i class="ph-fill ph-storefront"></i><span>ตลาด</span></button>
+      <button type="button" class="mb-qa-tile" id="qa-market"><i class="ph-fill ph-shield-check"></i><span>เช็คเครดิต</span></button>
     </div>
     ${due.length === 0 ? '' : `
     <div class="mb-due">
@@ -375,8 +375,8 @@ async function renderOverview(root) {
   $('#qa-map').addEventListener('click', () => toast('แผนที่สำรวจ — เร็วๆ นี้ครับ'));
   $('#qa-mission').addEventListener('click', () => toast('ระบบภารกิจ — เร็วๆ นี้ครับ'));
   $('#qa-market').addEventListener('click', () => {
-    const marketTab = document.querySelector('.tab[data-tab="auction"]');
-    if (marketTab) marketTab.click();
+    const creditTab = document.querySelector('.tab[data-tab="credit"]');
+    if (creditTab) creditTab.click();
   });
 }
 

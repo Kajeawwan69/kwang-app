@@ -425,6 +425,43 @@ button.mb-tile:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(16,22
 .modal .close{position:absolute;top:16px;right:16px;background:none;border:none;font-size:20px;color:var(--text-3);cursor:pointer}
 .modal{position:relative}
 
+/* รหัสซื้อขาย — เครดิตผู้ขาย */
+.sc-intro{display:flex;gap:12px;align-items:flex-start;background:var(--surface-2);border:1px solid var(--border);
+  border-radius:14px;padding:14px 16px;margin-bottom:16px}
+.sc-intro i{font-size:22px;color:var(--leaf-deep);flex-shrink:0;margin-top:2px}
+.sc-intro p{margin:0;font-size:13.5px;color:var(--text-2);line-height:1.6}
+.sc-cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:14px}
+@media(min-width:560px){.sc-cards{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:900px){.sc-cards{grid-template-columns:repeat(4,1fr)}}
+.sc-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px;cursor:pointer;
+  box-shadow:0 1px 2px rgba(16,22,15,.04);transition:transform 140ms ease,box-shadow 140ms ease}
+.sc-card:hover{transform:translateY(-3px);box-shadow:0 10px 22px rgba(16,22,15,.1)}
+.sc-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+.sc-card-count{font-size:11px;color:var(--text-3)}
+.sc-card-name{display:block;font-size:14px;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-card-fb{display:flex;align-items:center;gap:5px;color:var(--text-3);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-card-fb i{color:#1877f2;flex-shrink:0}
+.sc-card-stars{display:flex;align-items:center;gap:2px;margin-top:8px}
+.sc-card-avg{margin-left:4px;font-size:12.5px;color:var(--text-2);font-weight:600}
+.sc-detail-stars{display:flex;align-items:center;gap:3px;margin-top:6px;flex-wrap:wrap}
+.sc-detail-stars b{font-size:14px;color:var(--text-2);margin-left:4px}
+.sc-picker{display:flex;gap:6px}
+.sc-picker i{font-size:26px;cursor:pointer;transition:transform 100ms ease}
+.sc-picker i:hover{transform:scale(1.15)}
+.sc-review{border-top:1px dashed var(--border);padding:12px 0}
+.sc-review:first-child{border-top:none}
+.sc-review-head{display:flex;align-items:center;gap:8px}
+.sc-review-avatar{width:28px;height:28px;border-radius:50%;background:var(--surface-2);flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;overflow:hidden}
+.sc-review-avatar img{width:100%;height:100%;object-fit:cover}
+.sc-review-avatar i{font-size:16px;color:var(--leaf-deep)}
+.sc-review-who{flex:1;min-width:0}
+.sc-review-who b{font-size:13.5px;display:block}
+.sc-review-stars{display:flex;gap:1px;margin-top:2px}
+.sc-review-date{font-size:11.5px;color:var(--text-3);white-space:nowrap}
+.sc-review-comment{margin:8px 0 0;font-size:13.5px;color:var(--text-2);white-space:pre-wrap}
+.sc-review-del{margin-top:6px}
+
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(10px);background:var(--ink);color:#fff;
   padding:10px 18px;border-radius:100px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity 160ms ease,transform 160ms ease;z-index:200}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
@@ -447,7 +484,7 @@ button.mb-tile:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(16,22
       <button type="button" class="tab" data-tab="ranking"><i class="ph ph-trophy"></i>Ranking</button>
       <button type="button" class="tab" data-tab="feed"><i class="ph ph-image"></i>ฟีด</button>
       <button type="button" class="tab" data-tab="mybeetles"><i class="ph ph-bug"></i>ด้วงของฉัน</button>
-      <button type="button" class="tab" data-tab="auction"><i class="ph ph-gavel"></i>ตลาดประมูล</button>
+      <button type="button" class="tab" data-tab="credit"><i class="ph ph-shield-check"></i>รหัสซื้อขาย</button>
       <button type="button" class="tab tab-care" data-tab="care"><i class="ph ph-book-open-text"></i>ข้อมูลการเลี้ยง</button>
     </div>
   </aside>
@@ -487,8 +524,8 @@ button.mb-tile:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(16,22
       <div id="mybeetles-root"></div>
     </main>
 
-    <main id="pane-auction" style="display:none">
-      <div class="coming-soon"><i class="ph-fill ph-gavel"></i><h2>ตลาดประมูล</h2><p>กำลังเตรียมพัฒนาอยู่ครับ — เร็วๆ นี้</p></div>
+    <main id="pane-credit" style="display:none">
+      <div id="credit-root"></div>
     </main>
 
     <main id="pane-care" style="display:none">
@@ -505,5 +542,6 @@ button.mb-tile:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(16,22
 <script src="js/community.js"></script>
 <script src="js/db.js"></script>
 <script src="js/my-beetles.js"></script>
+<script src="js/seller-credit.js"></script>
 </body>
 </html>

@@ -100,6 +100,8 @@ const state = {
 window.getCurrentProfile = () => state.profile;
 /* ให้ my-beetles.js อ่านข้อมูล Ranking ที่โหลดไว้แล้วได้ (ไม่ query Supabase ซ้ำ) */
 window.getWorldStats = () => worldStats;
+/* ให้ไฟล์อื่น (เช่น seller-credit.js) เปิด modal login ตัวเดียวกันได้ */
+window.openAuthModal = mode => openAuthModal(mode);
 
 /* ---------- auth ---------- */
 
@@ -858,7 +860,7 @@ function switchTab(tab) {
     icon.classList.toggle('ph-fill', isActive);
     icon.classList.toggle('ph', !isActive);
   });
-  ['overview', 'ranking', 'feed', 'mybeetles', 'auction', 'care'].forEach(name => {
+  ['overview', 'ranking', 'feed', 'mybeetles', 'credit', 'care'].forEach(name => {
     $(`#pane-${name}`).style.display = tab === name ? '' : 'none';
   });
   $('#mb-fab').classList.toggle('hidden', tab !== 'mybeetles');
