@@ -82,6 +82,33 @@ async function fetchRatingMap() {
   return map;
 }
 
+async function fetchMyStatus(phone) {
+  const res = await fetch(`${SELLER_API_URL}?page=api&action=myStatus&phone=${encodeURIComponent(phone)}`);
+  const json = await res.json();
+  if (!json.ok) throw new Error(json.message || 'ตรวจสอบสถานะไม่สำเร็จ');
+  return json.items || [];
+}
+
+function statusCardHTML(r) {
+  let badgeCls = 'sc-status-pending', badgeLabel = 'รอตรวจสอบ', extra = '';
+  if (r.status === 'ลงระบบแล้ว') {
+    badgeCls = 'sc-status-approved'; badgeLabel = 'ลงระบบแล้ว';
+    extra = `<div class="sc-status-extra">รหัสสมาชิก: <b>${esc(r.memberCode || '-')}</b></div>`;
+  } else if (r.status === 'ปฏิเสธ') {
+    badgeCls = 'sc-status-rejected'; badgeLabel = 'ปฏิเสธ';
+    if (r.reason) extra = `<div class="sc-status-extra sc-status-reason">เหตุผล: ${esc(r.reason)}</div>`;
+  }
+  return `
+    <div class="sc-status-card">
+      <div class="sc-status-top">
+        <b>${esc(r.name || '-')}</b>
+        <span class="sc-status-badge ${badgeCls}">${badgeLabel}</span>
+      </div>
+      <span class="sc-status-time">${esc(r.timestamp || '')}</span>
+      ${extra}
+    </div>`;
+}
+
 async function fetchReviews(code) {
   const { data, error } = await sb
     .from('seller_reviews')
@@ -151,14 +178,48 @@ async function renderList(root) {
       <i class="ph-fill ph-shield-check"></i>
       <div>
         <p>ตรวจสอบรหัสสมาชิกผู้ขาย (TWB...) ก่อนซื้อขาย และช่วยกันให้คะแนน/คอมเมนต์ตามประสบการณ์จริง เพื่อความปลอดภัยของทุกคนในกลุ่ม</p>
-        <a class="btn primary sc-apply-btn" href="${SELLER_API_URL}?page=register" target="_blank" rel="noopener"><i class="ph-fill ph-identification-badge"></i>สมัครรหัสสมาชิก</a>
+        <div class="sc-intro-actions">
+          <a class="btn primary sc-apply-btn" href="${SELLER_API_URL}?page=register" target="_blank" rel="noopener"><i class="ph-fill ph-identification-badge"></i>สมัครรหัสสมาชิก</a>
+          <button type="button" class="btn ghost sc-apply-btn" id="sc-status-toggle"><i class="ph-fill ph-magnifying-glass"></i>เช็คสถานะการสมัครของฉัน</button>
+        </div>
       </div>
+    </div>
+    <div class="sc-status-box" id="sc-status-box" style="display:none">
+      <div class="sc-status-form">
+        <input type="tel" class="stats-search" id="sc-status-phone" placeholder="เบอร์โทรที่ใช้สมัคร">
+        <button type="button" class="btn primary" id="sc-status-check">ตรวจสอบ</button>
+      </div>
+      <div id="sc-status-result"></div>
     </div>
     <input type="search" class="stats-search" id="sc-search" placeholder="ค้นหาชื่อ / เฟซบุ๊ก / รหัสสมาชิก...">
     <div id="sc-list-body"></div>`;
 
   draw();
   $('#sc-search').addEventListener('input', e => { state.query = e.target.value; draw(); });
+
+  $('#sc-status-toggle').addEventListener('click', () => {
+    const box = $('#sc-status-box');
+    const open = box.style.display === 'none';
+    box.style.display = open ? '' : 'none';
+    if (open) $('#sc-status-phone').focus();
+  });
+
+  const checkStatus = async () => {
+    const phone = $('#sc-status-phone').value.trim();
+    const resultEl = $('#sc-status-result');
+    if (!phone) { toast('กรอกเบอร์โทรที่ใช้สมัครก่อนครับ'); return; }
+    resultEl.innerHTML = `<div class="loading">กำลังตรวจสอบ...</div>`;
+    try {
+      const items = await fetchMyStatus(phone);
+      resultEl.innerHTML = items.length === 0
+        ? `<div class="mb-empty"><i class="ph-fill ph-magnifying-glass"></i><p>ไม่พบคำขอสมัครของเบอร์นี้</p></div>`
+        : items.map(statusCardHTML).join('');
+    } catch (err) {
+      resultEl.innerHTML = `<div class="mb-empty"><i class="ph-fill ph-plug"></i><p>${esc(err.message)}</p></div>`;
+    }
+  };
+  $('#sc-status-check').addEventListener('click', checkStatus);
+  $('#sc-status-phone').addEventListener('keydown', e => { if (e.key === 'Enter') checkStatus(); });
 }
 
 async function renderDetail(root, code) {

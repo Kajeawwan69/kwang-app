@@ -430,8 +430,26 @@ button.mb-tile:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(16,22
   border-radius:14px;padding:14px 16px;margin-bottom:16px}
 .sc-intro i{font-size:22px;color:var(--leaf-deep);flex-shrink:0;margin-top:2px}
 .sc-intro p{margin:0 0 10px;font-size:13.5px;color:var(--text-2);line-height:1.6}
+.sc-intro-actions{display:flex;flex-wrap:wrap;gap:8px}
 .sc-apply-btn{font-size:13.5px;padding:9px 18px;gap:6px}
 .sc-apply-btn i{font-size:16px;color:inherit;margin:0;flex-shrink:0}
+.sc-status-box{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:16px}
+.sc-status-form{display:flex;gap:8px;flex-wrap:wrap}
+.sc-status-form input{flex:1;min-width:160px;margin-bottom:0}
+.sc-status-form button{flex-shrink:0}
+#sc-status-result{margin-top:12px}
+#sc-status-result:empty{margin-top:0}
+.sc-status-card{border-top:1px dashed var(--border);padding:10px 0}
+.sc-status-card:first-child{border-top:none}
+.sc-status-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sc-status-top b{font-size:13.5px}
+.sc-status-badge{font-size:11px;font-weight:700;padding:4px 10px;border-radius:100px;white-space:nowrap}
+.sc-status-pending{background:#fff3cd;color:#8a6d00}
+.sc-status-approved{background:#d4edda;color:#1b5e20}
+.sc-status-rejected{background:#f8d7da;color:#842029}
+.sc-status-time{font-size:11.5px;color:var(--text-3)}
+.sc-status-extra{font-size:12.5px;color:var(--text-2);margin-top:4px}
+.sc-status-reason{color:#842029}
 .sc-cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:14px}
 @media(min-width:560px){.sc-cards{grid-template-columns:repeat(3,1fr)}}
 @media(min-width:900px){.sc-cards{grid-template-columns:repeat(4,1fr)}}
