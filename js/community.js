@@ -3,6 +3,7 @@
 'use strict';
 
 const sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+window.sb = sb;
 
 const RANK_SPECIES = [
   ['Dynastes hercules', 'เฮอร์คิวลิส'],
