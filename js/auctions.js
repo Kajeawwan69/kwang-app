@@ -470,8 +470,9 @@ async function showProfile(id) {
     twbBox = p.twb_requested
       ? `<div class="pf-twb-box"><i class="ph-fill ph-hourglass-medium"></i><span>ส่งคำขอผูกรหัส <b>${esc(p.twb_requested)}</b> แล้ว รอแอดมินอนุมัติ</span></div>`
       : `<form class="pf-twb-box" id="pf-twb-form"><i class="ph-fill ph-seal-check"></i>
-          <span style="flex:1 1 200px">มีรหัส TWB แล้ว? ผูกกับบัญชีนี้เพื่อลงประมูล</span>
+          <span style="flex:1 1 200px">มีรหัส TWB แล้ว? ผูกกับบัญชีนี้เพื่อลงประมูล<small style="display:block;color:var(--text-3)">เบอร์โทรเห็นเฉพาะแอดมิน ใช้เช็คว่าเป็นเจ้าของรหัสจริง</small></span>
           <input id="pf-twb" placeholder="TWB0123" maxlength="24" required aria-label="รหัส TWB">
+          <input id="pf-twb-phone" type="tel" inputmode="numeric" placeholder="เบอร์ที่ใช้สมัครรหัส" maxlength="15" required aria-label="เบอร์โทรที่ใช้สมัครรหัส TWB">
           <button type="submit" class="btn primary">ขอผูกรหัส</button></form>`;
   }
 
@@ -515,7 +516,7 @@ async function showProfile(id) {
   const tf = $('#pf-twb-form');
   if (tf) tf.addEventListener('submit', async e => {
     e.preventDefault();
-    const { error: err } = await sb.rpc('request_twb_code', { code: $('#pf-twb').value });
+    const { error: err } = await sb.rpc('request_twb_code', { code: $('#pf-twb').value, phone: $('#pf-twb-phone').value });
     if (err) { toast(err.message); return; }
     toast('ส่งคำขอแล้ว รอแอดมินอนุมัติ');
     await window.refreshSession();

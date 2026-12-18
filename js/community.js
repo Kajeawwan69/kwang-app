@@ -111,7 +111,7 @@ async function ensureProfile(user) {
     const { error } = await sb.from('profiles').insert({
       id: user.id, username, display_name: meta.username || meta.full_name || meta.name || username,
       avatar_url: meta.avatar_url || meta.picture || null,
-      page_name: meta.page_name || null, line_id: meta.line_id || null, facebook_url: meta.facebook_url || null,
+      page_name: meta.page_name || null, line_id: meta.line_id || null, facebook_url: normUrl(meta.facebook_url) || null,
       rank_species: species, rank_species_th: speciesTh,
     });
     if (!error) return;
@@ -154,7 +154,16 @@ async function handleLogin(email, password) {
   if (error) throw new Error(authErrorTh(error));
 }
 
+/* ฐานข้อมูลรับเฉพาะลิงก์ https:// (กันลิงก์ javascript: ที่ใช้หลอกคนกด) */
+const normUrl = u => {
+  u = String(u || '').trim();
+  if (!u) return '';
+  if (/^http:\/\//i.test(u)) return 'https://' + u.slice(7);
+  return /^https:\/\//i.test(u) ? u : 'https://' + u.replace(/^\/+/, '');
+};
+
 async function handleSignup(email, password, username, pageName, lineId, facebookUrl) {
+  facebookUrl = normUrl(facebookUrl);
   const { data, error } = await sb.auth.signUp({
     email, password,
     options: {
@@ -176,6 +185,7 @@ async function handleSignup(email, password, username, pageName, lineId, faceboo
 }
 
 async function handleCompleteProfile(userId, pageName, lineId, facebookUrl, extra = {}) {
+  facebookUrl = normUrl(facebookUrl);
   const update = { page_name: pageName, line_id: lineId || null, facebook_url: facebookUrl || null, ...extra };
   if (!state.profile.rank_species) {
     const [species, speciesTh] = randomSpecies();
@@ -319,7 +329,10 @@ async function loadAdminData() {
   const body = $('#admin-body');
   const { data, error } = await sb.from('profile_ranks').select('*').order('created_at', { ascending: false });
   if (error) { body.innerHTML = `<div class="empty">โหลดไม่สำเร็จ: ${esc(error.message)}</div>`; return; }
-  renderAdminBody(data || []);
+  /* เบอร์โทรอยู่อีกตาราง ที่เฉพาะแอดมิน/ผู้ดูแลอ่านได้ */
+  const { data: reqs } = await sb.from('twb_requests').select('user_id, phone');
+  const phones = Object.fromEntries((reqs || []).map(r => [r.user_id, r.phone]));
+  renderAdminBody((data || []).map(m => ({ ...m, twb_phone: phones[m.id] || '' })));
 }
 
 function renderAdminBody(members) {
@@ -332,13 +345,13 @@ function renderAdminBody(members) {
     ${pending.length ? `
     <div class="sc-intro" style="display:block">
       <b style="display:block;margin-bottom:8px">คำขอผูกรหัส TWB (${pending.length})</b>
-      <p style="margin:0 0 10px">เช็คกับรายชื่อใน Google Sheet ว่ารหัสนี้เป็นของคนนี้จริง (ดูชื่อเพจ/Facebook) ก่อนกดอนุมัติ</p>
+      <p style="margin:0 0 10px">เช็คกับรายชื่อใน Google Sheet ว่ารหัสและเบอร์โทรตรงกัน ก่อนกดอนุมัติ</p>
       ${pending.map(m => `
         <div class="admin-req" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px dashed var(--border)">
           <span style="flex:1;min-width:180px"><b>${esc(m.display_name || m.username)}</b>
             <span style="color:var(--text-3)"> · ${esc(m.page_name || '-')}</span>
-            ${m.facebook_url ? ` · <a href="${esc(m.facebook_url)}" target="_blank" rel="noopener">Facebook</a>` : ''}<br>
-            ขอผูก <b>${esc(m.twb_requested)}</b></span>
+            ${/^https:\/\//i.test(m.facebook_url || '') ? ` · <a href="${esc(m.facebook_url)}" target="_blank" rel="noopener">Facebook</a>` : ''}<br>
+            ขอผูก <b>${esc(m.twb_requested)}</b> · เบอร์ <b>${esc(m.twb_phone || '-')}</b></span>
           <button type="button" class="btn primary twb-approve" data-id="${m.id}" data-code="${esc(m.twb_requested)}">อนุมัติ</button>
           <button type="button" class="btn ghost twb-reject" data-id="${m.id}">ปฏิเสธ</button>
         </div>`).join('')}
