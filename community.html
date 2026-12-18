@@ -785,6 +785,24 @@ button.mb-tile:hover,.mb-qa-tile:hover,.sc-card:hover,.mb-card:hover{box-shadow:
   .world-side .tabs{flex:1;min-height:0}
   .tab-profile{margin-top:auto;position:relative;z-index:1;border-top:1px solid rgba(255,255,255,.08);border-radius:0 0 12px 12px;padding-top:16px}
 }
+/* แจ้งข้อเสนอแนะ */
+.fb-wrap{max-width:720px}
+.fb-form{display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--card-border,var(--border));border-radius:20px;padding:20px;box-shadow:0 10px 30px -18px rgba(13,24,17,.35)}
+.fb-form label{font-size:13.5px;font-weight:600;color:var(--text-2)}
+.fb-form select,.fb-form textarea{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;background:#fff}
+.fb-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}
+.fb-foot span{font-size:12.5px;color:var(--text-3)}
+.fb-h2{font-size:18px;font-weight:600;margin:26px 0 12px}
+.fb-item{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px 16px;margin-bottom:10px}
+.fb-item-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px}
+.fb-cat{background:#28452f;color:#E8CF8E;border-radius:999px;padding:3px 10px;font-weight:600}
+.fb-meta{color:var(--text-3)}
+.fb-meta a{color:var(--leaf-deep);font-weight:600}
+.fb-status{margin-left:auto;font-weight:600;color:#b4501f;display:inline-flex;align-items:center;gap:4px}
+.fb-done .fb-status{color:#2e7d4f}
+.fb-done{opacity:.72}
+.fb-msg{margin:8px 0 0;white-space:pre-wrap;word-break:break-word;font-size:14.5px;line-height:1.6}
+.fb-item .btn{margin-top:10px;font-size:13px;padding:7px 12px}
 </style>
 </head>
 <body>
@@ -802,6 +820,7 @@ button.mb-tile:hover,.mb-qa-tile:hover,.sc-card:hover,.mb-card:hover{box-shadow:
     <div class="tabs" id="tabs">
       <button type="button" class="tab active" data-tab="auction"><i class="ph-fill ph-gavel"></i>ประมูล</button>
       <button type="button" class="tab" data-tab="credit"><i class="ph ph-shield-check"></i>รหัสซื้อขาย</button>
+      <button type="button" class="tab" data-tab="feedback"><i class="ph ph-chat-centered-text"></i>แจ้งข้อเสนอแนะ</button>
       <button type="button" class="tab tab-profile" data-tab="profile"><i class="ph ph-user-circle"></i>โปรไฟล์</button>
     </div>
   </aside>
@@ -815,6 +834,7 @@ button.mb-tile:hover,.mb-qa-tile:hover,.sc-card:hover,.mb-card:hover{box-shadow:
       <div id="profile-root"></div>
     </main>
 
+    <main id="pane-feedback" style="display:none"><div id="feedback-root" class="fb-wrap"></div></main>
     <main id="pane-credit" style="display:none">
       <div id="credit-root"></div>
     </main>
@@ -827,5 +847,6 @@ button.mb-tile:hover,.mb-qa-tile:hover,.sc-card:hover,.mb-card:hover{box-shadow:
 <script src="js/community.js"></script>
 <script src="js/seller-credit.js"></script>
 <script src="js/auctions.js"></script>
+<script src="js/feedback.js"></script>
 </body>
 </html>

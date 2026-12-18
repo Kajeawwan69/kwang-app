@@ -522,7 +522,7 @@ function renderModal() {
   });
 }
 
-const TABS = ['auction', 'profile', 'credit'];
+const TABS = ['auction', 'profile', 'credit', 'feedback'];
 
 function switchTab(tab, arg = null) {
   if (!TABS.includes(tab)) tab = 'auction';
