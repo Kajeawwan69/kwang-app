@@ -141,23 +141,56 @@ function reviewCardHTML(r, myId) {
     </div>`;
 }
 
-function sellerCardHTML(s, ratingMap, i = 0) {
+/* ไม่โชว์รหัสของคนอื่นให้เห็นทั้งหมด กันคนเอารหัสไปแอบอ้าง:
+   ค้นด้วยรหัสเต็ม = เห็นรหัส / ค้นด้วยชื่อหรือเฟซบุ๊ก = รหัสถูกซ่อน */
+const normCode = c => {
+  const m = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').match(/^(TWB)?0*(\d+)$/);
+  return m ? 'TWB' + m[2] : null;
+};
+const maskCode = c => String(c || '').slice(0, 3) + '•••';
+
+/* บัญชีเว็บที่แอดมินผูกรหัสให้แล้ว: โชว์ชื่อผู้ใช้กับเพจที่เขากรอกตอนสมัคร (เฉพาะตอนค้นด้วยรหัส) */
+let linkedCache = null;
+async function linkedAccounts() {
+  if (!linkedCache) {
+    linkedCache = sb.from('profiles').select('id, display_name, username, avatar_url, page_name, facebook_url, line_id, twb_code')
+      .not('twb_code', 'is', null)
+      .then(({ data }) => Object.fromEntries((data || []).map(p => [normCode(p.twb_code) || p.twb_code, p])))
+      .catch(() => ({}));
+  }
+  return linkedCache;
+}
+function linkedHTML(p, big = false) {
+  if (!p) return big ? '<div class="sc-linked none"><i class="ph ph-link-break"></i>รหัสนี้ยังไม่ได้ผูกกับบัญชีบนเว็บ</div>' : '';
+  const fb = /^https:\/\//i.test(p.facebook_url || '') ? p.facebook_url : '';
+  return `
+    <div class="sc-linked">
+      <i class="ph-fill ph-seal-check"></i>
+      <span>ผูกกับบัญชีเว็บ: <a href="#profile/${esc(p.id)}"><b>${esc(p.display_name || p.username || 'สมาชิก')}</b></a>
+        ${p.page_name ? `<br>เพจ: <b>${esc(p.page_name)}</b>` : ''}
+        ${big && fb ? ` · <a href="${esc(fb)}" target="_blank" rel="noopener">Facebook</a>` : ''}
+        ${big && p.line_id ? ` · Line: ${esc(p.line_id)}` : ''}</span>
+    </div>`;
+}
+
+function sellerCardHTML(s, ratingMap, i = 0, masked = false, linked = null) {
   const rt = ratingMap[s.code];
   return `
-    <div class="sc-card ld-stagger" data-code="${esc(s.code)}" role="button" tabindex="0" style="animation-delay:${Math.min(i, 8) * 40}ms">
+    <div class="sc-card ld-stagger" data-code="${esc(s.code)}" data-masked="${masked ? 1 : ''}" role="button" tabindex="0" style="animation-delay:${Math.min(i, 8) * 40}ms">
       <div class="sc-card-top">
-        <span class="mb-pill mb-stg-adult">${esc(s.code)}</span>
+        <span class="mb-pill mb-stg-adult">${esc(masked ? maskCode(s.code) : s.code)}</span>
         ${rt ? `<span class="sc-card-count">${rt.review_count} รีวิว</span>` : '<span class="sc-card-count">ยังไม่มีรีวิว</span>'}
       </div>
       <b class="sc-card-name">${esc(s.name || '-')}</b>
       ${s.facebook ? `<small class="sc-card-fb"><i class="ph-fill ph-facebook-logo"></i>${esc(s.facebook)}</small>` : ''}
       <div class="sc-card-stars">${starsHTML(rt ? rt.avg_rating : 0, 15)}${rt ? `<b class="sc-card-avg">${rt.avg_rating}</b>` : ''}</div>
+      ${masked ? '' : linkedHTML(linked)}
     </div>`;
 }
 
 async function renderList(root) {
   root.innerHTML = `<div class="skel skel-row"></div><div class="skel skel-row"></div><div class="skel skel-row"></div>`;
-  const [sellers, ratingMap] = await Promise.all([fetchSellers(), fetchRatingMap()]);
+  const [sellers, ratingMap, linked] = await Promise.all([fetchSellers(), fetchRatingMap(), linkedAccounts()]);
 
   if (state.loadError) {
     root.innerHTML = `<div class="mb-empty"><i class="ph-fill ph-plug"></i><p>${esc(state.loadError)}</p></div>`;
@@ -166,12 +199,29 @@ async function renderList(root) {
 
   const draw = () => {
     const q = state.query.trim().toLowerCase();
-    const list = sellers.filter(s => !q || [s.name, s.code, s.facebook].join(' ').toLowerCase().includes(q));
-    $('#sc-list-body').innerHTML = list.length === 0
-      ? `<div class="mb-empty"><i class="ph-fill ph-magnifying-glass"></i><p>ไม่พบรหัสสมาชิกที่ค้นหา</p></div>`
-      : `<div class="sc-cards">${list.map((s, i) => sellerCardHTML(s, ratingMap, i)).join('')}</div>`;
+    const body = $('#sc-list-body');
+    const tip = msg => `<div class="mb-empty"><i class="ph-fill ph-magnifying-glass"></i><p>${msg}</p></div>`;
+    if (!q) {
+      body.innerHTML = tip(`มีผู้ขายที่ได้รหัสแล้ว ${sellers.length} คน<br>ถามรหัส TWB จากผู้ขาย แล้วพิมพ์ค้นหาด้านบน เพื่อเช็คว่าชื่อและเฟซบุ๊กตรงกับคนที่คุยอยู่ไหม`);
+      return;
+    }
+    const wanted = normCode(q);
+    const byCode = wanted ? sellers.filter(s => normCode(s.code) === wanted) : [];
+    let list = byCode, masked = false;
+    if (!byCode.length) {
+      if (wanted || q.length < 3) {
+        body.innerHTML = tip(wanted ? 'ไม่พบรหัสนี้ในระบบ ระวังผู้ขายที่อ้างรหัสนี้' : 'พิมพ์รหัสเต็ม เช่น TWB117 หรือชื่อ/เฟซบุ๊กอย่างน้อย 3 ตัวอักษร');
+        return;
+      }
+      list = sellers.filter(s => [s.name, s.facebook].join(' ').toLowerCase().includes(q)).slice(0, 12);
+      masked = true;
+    }
+    body.innerHTML = list.length === 0
+      ? tip('ไม่พบผู้ขายที่ค้นหา')
+      : (masked ? '<p class="sc-mask-note"><i class="ph-fill ph-eye-slash"></i>ค้นด้วยชื่อจะไม่แสดงรหัส ถ้าจะยืนยันตัวผู้ขาย ให้ถามรหัสจากเขาแล้วค้นด้วยรหัส</p>' : '')
+        + `<div class="sc-cards">${list.map((s, i) => sellerCardHTML(s, ratingMap, i, masked, linked[normCode(s.code)])).join('')}</div>`;
     root.querySelectorAll('.sc-card').forEach(el =>
-      el.addEventListener('click', () => renderDetail(root, el.dataset.code)));
+      el.addEventListener('click', () => renderDetail(root, el.dataset.code, !!el.dataset.masked)));
   };
 
   root.innerHTML = `
@@ -192,7 +242,7 @@ async function renderList(root) {
       </div>
       <div id="sc-status-result"></div>
     </div>
-    <input type="search" class="stats-search" id="sc-search" placeholder="ค้นหาชื่อ / เฟซบุ๊ก / รหัสสมาชิก...">
+    <input type="search" class="stats-search" id="sc-search" placeholder="ค้นหาด้วยรหัส TWB เช่น TWB117 หรือชื่อ / เฟซบุ๊ก">
     <div id="sc-list-body"></div>`;
 
   draw();
@@ -223,7 +273,7 @@ async function renderList(root) {
   $('#sc-status-phone').addEventListener('keydown', e => { if (e.key === 'Enter') checkStatus(); });
 }
 
-async function renderDetail(root, code) {
+async function renderDetail(root, code, masked = false) {
   root.innerHTML = `<div class="skel skel-row"></div><div class="skel skel-row"></div><div class="skel skel-row"></div>`;
   const sellers = await fetchSellers();
   const seller = sellers.find(s => s.code === code);
@@ -231,6 +281,7 @@ async function renderDetail(root, code) {
 
   const [ratingMap, reviews] = await Promise.all([fetchRatingMap(), fetchReviews(code)]);
   const rt = ratingMap[code];
+  const linkedMap = masked ? {} : await linkedAccounts();
   const profile = window.getCurrentProfile && window.getCurrentProfile();
   const myReview = profile ? reviews.find(r => r.rater_id === profile.id) : null;
 
@@ -240,13 +291,14 @@ async function renderDetail(root, code) {
       <div class="mb-thumb big"><i class="ph-fill ph-user-circle"></i></div>
       <div>
         <h2>${esc(seller.name || '-')}</h2>
-        <p class="mb-sub">${esc(seller.code)}${seller.facebook ? ` · ${esc(seller.facebook)}` : ''}</p>
+        <p class="mb-sub">${esc(masked ? maskCode(seller.code) : seller.code)}${seller.facebook ? ` · ${esc(seller.facebook)}` : ''}</p>
         <div class="sc-detail-stars">${starsHTML(rt ? rt.avg_rating : 0, 18)}
           ${rt ? `<b>${rt.avg_rating}</b><span class="mb-sub" style="margin:0">(${rt.review_count} รีวิว)</span>` : '<span class="mb-sub" style="margin:0">ยังไม่มีคนให้คะแนน</span>'}
         </div>
       </div>
     </div>
 
+    ${masked ? '' : linkedHTML(linkedMap[normCode(code)], true)}
     <div id="sc-form-slot"></div>
 
     <h3 class="mb-tl-head">รีวิวจากสมาชิก (${reviews.length})</h3>
@@ -265,7 +317,7 @@ async function renderDetail(root, code) {
     const { error } = await sb.from('seller_reviews').delete().eq('id', btn.dataset.id);
     if (error) { toast('ลบไม่สำเร็จ: ' + error.message); return; }
     toast('ลบรีวิวแล้ว');
-    renderDetail(root, code);
+    renderDetail(root, code, masked);
   }));
 }
 
@@ -315,7 +367,7 @@ function renderForm(slot, seller, profile, myReview) {
     }, { onConflict: 'seller_code,rater_id' });
     if (error) { toast('บันทึกไม่สำเร็จ: ' + error.message); return; }
     toast(myReview ? 'แก้ไขรีวิวแล้ว' : 'ขอบคุณสำหรับรีวิว!');
-    renderDetail(document.getElementById('credit-root'), seller.code);
+    renderDetail(document.getElementById('credit-root'), seller.code, masked);
   });
 }
 

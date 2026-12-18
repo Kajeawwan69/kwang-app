@@ -24,6 +24,8 @@ const LEADER_SELECT = 'leader:profiles!auctions_leader_id_fkey(id, username, dis
 const isEnded = a => a.cancelled || Date.now() >= new Date(a.ends_at).getTime();
 const nameOf = p => (p && (p.display_name || p.username)) || 'สมาชิก';
 const minBid = a => (a.bid_count === 0 ? a.start_price : a.current_price + a.min_increment);
+const raiseOf = a => Math.max(a.max_raise || 100, a.min_increment);
+const maxBid = a => (a.bid_count === 0 ? a.start_price : a.current_price) + raiseOf(a);
 
 function leftText(endsAt) {
   const ms = new Date(endsAt).getTime() - Date.now();
@@ -204,15 +206,13 @@ function renderDetail(a, bids) {
   } else {
     action = `
       <form class="au-bid" id="au-bid-form">
-        <label for="au-amount">ราคาที่จะบิด (ขั้นต่ำ ${baht(minBid(a))})</label>
+        <label for="au-amount">ราคาที่จะบิด (ขั้นต่ำ ${baht(minBid(a))} · สูงสุด ${baht(maxBid(a))})</label>
         <div class="au-bid-row">
-          <input id="au-amount" type="number" inputmode="numeric" min="${minBid(a)}" step="1" value="${minBid(a)}" required>
+          <input id="au-amount" type="number" inputmode="numeric" min="${minBid(a)}" max="${maxBid(a)}" step="1" value="${minBid(a)}" required>
           <button type="submit" class="btn au-gold" id="au-bid-btn">บิดเลย</button>
         </div>
-        <div class="au-quick">${[0, 1, 2].map(k => {
-          const v = minBid(a) + k * a.min_increment;
-          return `<button type="button" class="au-chip" data-v="${v}">${baht(v)}</button>`;
-        }).join('')}</div>
+        <div class="au-quick">${[0, 1, 2].map(k => minBid(a) + k * a.min_increment).filter(v => v <= maxBid(a))
+          .map(v => `<button type="button" class="au-chip" data-v="${v}">${baht(v)}</button>`).join('')}</div>
         <div class="err" id="au-bid-err"></div>
       </form>`;
   }
@@ -234,7 +234,7 @@ function renderDetail(a, bids) {
           <div><small>${ended ? 'ปิดเมื่อ' : 'ปิดใน'}</small><b ${ended ? '' : `data-ends="${esc(a.ends_at)}"`}>${ended ? fmtDate(a.ends_at) : leftText(a.ends_at)}</b></div>
         </div>
         <div class="au-actions">${action}</div>
-        <p class="au-fine">ขั้นบิด ${baht(a.min_increment)} · ถ้ามีคนบิดใน 5 นาทีสุดท้าย ระบบต่อเวลาให้อีก 5 นาที · เว็บไม่ได้ถือเงิน ผู้ซื้อและผู้ขายติดต่อกันเองหลังปิดประมูล</p>
+        <p class="au-fine">ขั้นบิด ${baht(a.min_increment)} · บิดได้ครั้งละไม่เกิน +${baht(raiseOf(a))} · ถ้ามีคนบิดใน 5 นาทีสุดท้าย ระบบต่อเวลาให้อีก 5 นาที · เว็บไม่ได้ถือเงิน ผู้ซื้อและผู้ขายติดต่อกันเองหลังปิดประมูล</p>
       </div>
     </div>
     <div class="au-detail-lower">
@@ -273,6 +273,7 @@ function renderDetail(a, bids) {
       }
       const amount = parseInt($('#au-amount').value, 10);
       if (!amount || amount < minBid(a)) { errEl.textContent = `ต้องบิดอย่างน้อย ${baht(minBid(a))}`; return; }
+      if (amount > maxBid(a)) { errEl.textContent = `บิดได้ครั้งละไม่เกิน +${baht(raiseOf(a))} (สูงสุด ${baht(maxBid(a))})`; return; }
       if (!window.confirm(`ยืนยันบิด ${baht(amount)} สำหรับ "${a.title}"?\nถ้าชนะ ต้องซื้อตามราคานี้`)) return;
       const btn = $('#au-bid-btn');
       btn.disabled = true;
@@ -361,6 +362,8 @@ function openCreate() {
         <div><label for="au-start">ราคาเริ่ม (บาท) *</label><input id="au-start" type="number" inputmode="numeric" min="1" required></div>
         <div><label for="au-inc">ขั้นบิดขั้นต่ำ (บาท) *</label><input id="au-inc" type="number" inputmode="numeric" min="1" value="50" required></div>
       </div>
+      <label for="au-max">บิดสูงสุดต่อครั้ง (บาท)</label><input id="au-max" type="number" inputmode="numeric" min="1" value="100" required>
+      <p class="au-fine" style="margin:4px 0 0">กันคนบิดกระโดดทีเดียวสูงเกินไป แต่ละครั้งบิดขึ้นได้ไม่เกินจำนวนนี้ (ต้องไม่น้อยกว่าขั้นบิด)</p>
       <label for="au-dur">ระยะเวลาประมูล</label>
       <select id="au-dur">${[1, 2, 3, 4, 5, 6, 7].map(d => `<option value="${d * 24}"${d === 3 ? ' selected' : ''}>${d} วัน</option>`).join('')}</select>
       <div class="err" id="au-err"></div>
@@ -378,6 +381,9 @@ function openCreate() {
     const errEl = $('#au-err');
     const btn = $('#au-submit');
     errEl.textContent = '';
+    if (parseInt($('#au-max').value, 10) < parseInt($('#au-inc').value, 10)) {
+      errEl.textContent = 'บิดสูงสุดต่อครั้งต้องไม่น้อยกว่าขั้นบิดขั้นต่ำ'; return;
+    }
     btn.disabled = true;
     try {
       let imageUrl = null;
@@ -395,6 +401,7 @@ function openCreate() {
         p_image_url: imageUrl,
         p_start_price: parseInt($('#au-start').value, 10),
         p_min_increment: parseInt($('#au-inc').value, 10),
+        p_max_raise: parseInt($('#au-max').value, 10),
         p_duration_hours: parseInt($('#au-dur').value, 10),
       });
       if (error) throw error;

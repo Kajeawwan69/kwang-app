@@ -138,7 +138,12 @@ async function refreshSession() {
 }
 
 /* เลื่อนไปทำหลัง callback จบ: เรียก sb.auth ข้างใน callback ตรงๆ จะค้าง (ข้อจำกัดของ supabase-js) */
-sb.auth.onAuthStateChange(() => { setTimeout(() => refreshSession(), 0); });
+/* supabase-js ส่ง SIGNED_IN / TOKEN_REFRESHED ทุกครั้งที่สลับแท็บกลับมา: ข้ามถ้ายังเป็นคนเดิม ไม่งั้นหน้าจะรีเฟรชเอง */
+sb.auth.onAuthStateChange((event, session) => {
+  const sameUser = (session && session.user ? session.user.id : null) === (state.user ? state.user.id : null);
+  if (sameUser && event !== 'USER_UPDATED') return;
+  setTimeout(() => refreshSession(), 0);
+});
 
 function authErrorTh(error) {
   const m = String(error && error.message || '');
@@ -224,8 +229,13 @@ function renderAuthSlot() {
     slot.innerHTML = `<button type="button" class="btn primary" id="login-btn">เข้าสู่ระบบ</button>`;
     $('#login-btn').addEventListener('click', () => openAuthModal('login'));
   }
+  /* วาดหน้าใหม่เฉพาะเมื่อข้อมูลผู้ใช้เปลี่ยนจริง */
+  const sig = JSON.stringify([state.user && state.user.id, state.profile]);
+  if (sig === lastProfileSig) return;
+  lastProfileSig = sig;
   window.dispatchEvent(new Event('profile-updated'));
 }
+let lastProfileSig = null;
 
 function openAuthModal(mode) {
   state.authMode = mode;
