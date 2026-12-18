@@ -234,7 +234,7 @@ function authorName(profiles) {
 function renderFeed() {
   const feedEl = $('#feed');
   if (!state.posts.length) { feedEl.innerHTML = '<div class="empty">ยังไม่มีโพสต์ — เป็นคนแรกที่แชร์ด้วงของคุณสิ!</div>'; return; }
-  feedEl.innerHTML = state.posts.map(postCard).join('');
+  feedEl.innerHTML = state.posts.map((p, i) => postCard(p, i)).join('');
   state.posts.forEach(p => {
     $(`#like-${p.id}`).addEventListener('click', () => toggleLike(p.id));
     const form = $(`#cf-${p.id}`);
@@ -249,14 +249,14 @@ function renderFeed() {
   });
 }
 
-function postCard(p) {
+function postCard(p, i = 0) {
   const liked = state.myLikes.has(p.id);
   const likeCount = state.likeCounts.get(p.id) || 0;
   const comments = state.comments.get(p.id) || [];
   const name = authorName(p.profiles);
   const loggedIn = !!state.user;
   return `
-  <article class="post">
+  <article class="post ld-stagger" style="animation-delay:${Math.min(i, 8) * 40}ms">
     <div class="post-head">
       <div class="avatar">${esc(name.slice(0, 1).toUpperCase())}</div>
       <div><div class="name">${esc(name)}</div><div class="time">${timeAgo(p.created_at)}</div></div>
@@ -862,7 +862,14 @@ function switchTab(tab) {
     icon.classList.toggle('ph', !isActive);
   });
   ['overview', 'ranking', 'feed', 'mybeetles', 'credit', 'care'].forEach(name => {
-    $(`#pane-${name}`).style.display = tab === name ? '' : 'none';
+    const pane = $(`#pane-${name}`);
+    const show = tab === name;
+    pane.style.display = show ? '' : 'none';
+    if (show) {
+      pane.classList.remove('pane-enter');
+      void pane.offsetWidth;
+      pane.classList.add('pane-enter');
+    }
   });
   $('#mb-fab').classList.toggle('hidden', tab !== 'mybeetles');
   if (tab === 'ranking' && !worldLoaded) {

@@ -184,7 +184,7 @@ async function go(view, arg) {
   if (view === 'detail') state.detailId = arg;
   if (view === 'form') state.editId = arg || null;
   const root = view === 'overview' ? $('#overview-root') : $('#mybeetles-root');
-  root.innerHTML = '<div class="loading">กำลังโหลด...</div>';
+  root.innerHTML = '<div class="skel skel-row"></div><div class="skel skel-row"></div><div class="skel skel-row"></div>';
   try {
     if (view === 'overview') await renderOverview(root);
     else if (view === 'list') await renderList(root, arg);
@@ -351,7 +351,7 @@ async function renderOverview(root) {
     <div id="mb-recent-body">
       ${recent.length === 0
         ? `<div class="mb-empty"><i class="ph-fill ph-bug"></i><p>ยังไม่มีด้วงในระบบ</p><button type="button" class="btn primary" id="mb-empty-add"><i class="ph-fill ph-plus"></i>บันทึกด้วงตัวแรก</button></div>`
-        : `<div class="mb-cards">${recent.map(beetleCardHTML).join('')}</div>`}
+        : `<div class="mb-cards">${recent.map((b, i) => beetleCardHTML(b, i)).join('')}</div>`}
     </div>`;
 
   root.querySelectorAll('.mb-due-item, .mb-card').forEach(el =>
@@ -381,10 +381,10 @@ async function renderOverview(root) {
 }
 
 /* ---------- list ---------- */
-function beetleCardHTML(b) {
+function beetleCardHTML(b, i = 0) {
   const stage = stageOf(b.stage);
   return `
-    <div class="mb-card ${stage.cls}" data-id="${b.id}" role="button" tabindex="0">
+    <div class="mb-card ${stage.cls} ld-stagger" data-id="${b.id}" role="button" tabindex="0" style="animation-delay:${Math.min(i, 8) * 40}ms">
       <div class="mb-card-photo">
         <div class="mb-card-glow"></div>
         ${b.photo ? `<img src="${b.photo}" alt="">` : '<i class="ph-fill ph-bug"></i>'}
@@ -420,7 +420,7 @@ async function renderList(root, initialFilter) {
       ? (beetles.length === 0
           ? `<div class="mb-empty"><i class="ph-fill ph-bug"></i><p>ยังไม่มีด้วงในระบบ</p><button type="button" class="btn primary" id="mb-empty-add"><i class="ph-fill ph-plus"></i>บันทึกด้วงตัวแรก</button></div>`
           : `<div class="mb-empty"><i class="ph-fill ph-magnifying-glass"></i><p>ไม่พบด้วงตามเงื่อนไข ลองเปลี่ยนตัวกรองดูครับ</p></div>`)
-      : `<div class="mb-cards">${list.map(beetleCardHTML).join('')}</div>`;
+      : `<div class="mb-cards">${list.map((b, i) => beetleCardHTML(b, i)).join('')}</div>`;
     root.querySelectorAll('.mb-card').forEach(el => el.addEventListener('click', () => go('detail', el.dataset.id)));
     root.querySelectorAll('#mb-filters .mb-chip').forEach(c => c.classList.toggle('on', c.dataset.f === filter));
     const emptyAdd = $('#mb-empty-add');

@@ -388,6 +388,23 @@ button.mb-tile:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(16,22
 
 .empty,.loading{text-align:center;color:var(--text-3);padding:40px 0;font-size:14.5px}
 
+/* motion: pane transitions, list entrance, skeleton loading, press feedback */
+@keyframes ld-pane-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@keyframes ld-fade-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes ld-shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+@media(prefers-reduced-motion:no-preference){
+  .pane-enter{animation:ld-pane-in 260ms ease both}
+  .ld-stagger{opacity:0;animation:ld-fade-up 420ms ease both}
+}
+.skel{position:relative;overflow:hidden;background:var(--surface-2);border-radius:14px;margin-bottom:12px}
+.skel::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);background-size:200% 100%}
+@media(prefers-reduced-motion:no-preference){.skel::after{animation:ld-shimmer 1.3s ease-in-out infinite}}
+.skel-row{height:84px}
+.btn:active,.tab:active,.user-chip:active{transform:scale(.96)}
+.tab{transition:color 160ms ease,border-color 160ms ease,background 160ms ease}
+.post{transition:transform 140ms ease,box-shadow 140ms ease}
+.post:active,.mb-card:active,.sc-card:active{transform:scale(.985)}
+
 .modal-overlay{position:fixed;inset:0;background:rgba(16,22,15,.5);display:flex;align-items:center;justify-content:center;padding:20px;z-index:100}
 .modal{background:var(--surface);border-radius:18px;padding:24px;max-width:360px;width:100%;max-height:85vh;overflow-y:auto}
 .modal h3{margin:0 0 4px;font-family:var(--display)}
@@ -535,7 +552,9 @@ button.mb-tile:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(16,22
       <div class="feed-inner">
         <div id="composer-slot"></div>
         <div id="feed">
-          <div class="loading">กำลังโหลดโพสต์...</div>
+          <div class="skel skel-row"></div>
+          <div class="skel skel-row"></div>
+          <div class="skel skel-row"></div>
         </div>
       </div>
     </main>

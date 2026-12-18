@@ -140,10 +140,10 @@ function reviewCardHTML(r, myId) {
     </div>`;
 }
 
-function sellerCardHTML(s, ratingMap) {
+function sellerCardHTML(s, ratingMap, i = 0) {
   const rt = ratingMap[s.code];
   return `
-    <div class="sc-card" data-code="${esc(s.code)}" role="button" tabindex="0">
+    <div class="sc-card ld-stagger" data-code="${esc(s.code)}" role="button" tabindex="0" style="animation-delay:${Math.min(i, 8) * 40}ms">
       <div class="sc-card-top">
         <span class="mb-pill mb-stg-adult">${esc(s.code)}</span>
         ${rt ? `<span class="sc-card-count">${rt.review_count} รีวิว</span>` : '<span class="sc-card-count">ยังไม่มีรีวิว</span>'}
@@ -155,7 +155,7 @@ function sellerCardHTML(s, ratingMap) {
 }
 
 async function renderList(root) {
-  root.innerHTML = `<div class="loading">กำลังโหลดรายชื่อผู้ขาย...</div>`;
+  root.innerHTML = `<div class="skel skel-row"></div><div class="skel skel-row"></div><div class="skel skel-row"></div>`;
   const [sellers, ratingMap] = await Promise.all([fetchSellers(), fetchRatingMap()]);
 
   if (state.loadError) {
@@ -168,7 +168,7 @@ async function renderList(root) {
     const list = sellers.filter(s => !q || [s.name, s.code, s.facebook].join(' ').toLowerCase().includes(q));
     $('#sc-list-body').innerHTML = list.length === 0
       ? `<div class="mb-empty"><i class="ph-fill ph-magnifying-glass"></i><p>ไม่พบรหัสสมาชิกที่ค้นหา</p></div>`
-      : `<div class="sc-cards">${list.map(s => sellerCardHTML(s, ratingMap)).join('')}</div>`;
+      : `<div class="sc-cards">${list.map((s, i) => sellerCardHTML(s, ratingMap, i)).join('')}</div>`;
     root.querySelectorAll('.sc-card').forEach(el =>
       el.addEventListener('click', () => renderDetail(root, el.dataset.code)));
   };
@@ -223,7 +223,7 @@ async function renderList(root) {
 }
 
 async function renderDetail(root, code) {
-  root.innerHTML = `<div class="loading">กำลังโหลด...</div>`;
+  root.innerHTML = `<div class="skel skel-row"></div><div class="skel skel-row"></div><div class="skel skel-row"></div>`;
   const sellers = await fetchSellers();
   const seller = sellers.find(s => s.code === code);
   if (!seller) { root.innerHTML = '<div class="empty">ไม่พบผู้ขายรายนี้</div>'; return; }
