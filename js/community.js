@@ -262,6 +262,7 @@ function openProfileModal() {
         </div>
       </div>
       <form id="profile-form">
+        <label for="pf-displayname">ชื่อที่แสดง *</label><input id="pf-displayname" required maxlength="40" value="${esc(p.display_name || p.username || '')}">
         <label for="pf-pagename">ชื่อเพจ/ฟาร์ม *</label><input id="pf-pagename" required maxlength="40" value="${esc(p.page_name || '')}">
         <label for="pf-line">Line ID</label><input id="pf-line" maxlength="40" value="${esc(p.line_id || '')}">
         <label for="pf-facebook">ลิงก์ Facebook (ต้องมีถ้าจะบิดประมูล)</label><input id="pf-facebook" type="url" maxlength="200" value="${esc(p.facebook_url || '')}" placeholder="https://facebook.com/...">
@@ -296,11 +297,13 @@ function openProfileModal() {
     const errEl = $('#profile-err');
     const submitBtn = $('#profile-submit');
     const pageName = $('#pf-pagename').value.trim();
+    const displayName = $('#pf-displayname').value.trim();
+    if (!displayName) { errEl.textContent = 'กรอกชื่อที่แสดงก่อนครับ'; return; }
     if (!pageName) { errEl.textContent = 'กรอกชื่อเพจ/ฟาร์มก่อนครับ'; return; }
     submitBtn.disabled = true;
     try {
       await handleCompleteProfile(state.user.id, pageName, $('#pf-line').value.trim(), $('#pf-facebook').value.trim(),
-        { province: $('#pf-province').value.trim() || null, bio: $('#pf-bio').value.trim() || null });
+        { display_name: displayName, province: $('#pf-province').value.trim() || null, bio: $('#pf-bio').value.trim() || null });
       closeModal();
       toast('บันทึกโปรไฟล์แล้ว');
       refreshSession();
