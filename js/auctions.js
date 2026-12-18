@@ -369,7 +369,8 @@ function openCreate() {
       <label for="au-max">บิดสูงสุดต่อครั้ง (บาท)</label><input id="au-max" type="number" inputmode="numeric" min="1" value="100" required>
       <p class="au-fine" style="margin:4px 0 0">กันคนบิดกระโดดทีเดียวสูงเกินไป แต่ละครั้งบิดขึ้นได้ไม่เกินจำนวนนี้ (ต้องไม่น้อยกว่าขั้นบิด)</p>
       <label for="au-dur">ระยะเวลาประมูล</label>
-      <select id="au-dur">${[1, 2, 3, 4, 5, 6, 7].map(d => `<option value="${d * 24}"${d === 3 ? ' selected' : ''}>${d} วัน</option>`).join('')}</select>
+      <select id="au-dur">${[[1, '1 ชั่วโมง'], [3, '3 ชั่วโมง'], [12, '12 ชั่วโมง'], ...[1, 2, 3, 4, 5, 6, 7].map(d => [d * 24, `${d} วัน`])]
+        .map(([h, l]) => `<option value="${h}"${h === 72 ? ' selected' : ''}>${l}</option>`).join('')}</select>
       <div class="err" id="au-err"></div>
       <div class="modal-actions"><button type="submit" class="btn primary" id="au-submit" style="flex:1">ลงประมูล</button></div>
     </form>
