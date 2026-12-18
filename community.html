@@ -779,6 +779,12 @@ button.mb-tile:hover,.mb-qa-tile:hover,.sc-card:hover,.mb-card:hover{box-shadow:
 .pf-row-end{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .pf-row-end>b{color:var(--leaf);font-variant-numeric:tabular-nums}
 .pf-none{margin:0;padding:24px;text-align:center;color:var(--text-3);background:var(--surface);border-radius:18px;border:1px dashed var(--border)}
+/* เดสก์ท็อป: แท็บโปรไฟล์ไปอยู่ล่างซ้ายของแถบข้าง */
+@media(min-width:900px){
+  .world-side{display:flex;flex-direction:column}
+  .world-side .tabs{flex:1;min-height:0}
+  .tab-profile{margin-top:auto;position:relative;z-index:1;border-top:1px solid rgba(255,255,255,.08);border-radius:0 0 12px 12px;padding-top:16px}
+}
 </style>
 </head>
 <body>
@@ -795,8 +801,8 @@ button.mb-tile:hover,.mb-qa-tile:hover,.sc-card:hover,.mb-card:hover{box-shadow:
     <div class="world-title"><i class="ph-fill ph-seal-check"></i>LIANGDUANG</div>
     <div class="tabs" id="tabs">
       <button type="button" class="tab active" data-tab="auction"><i class="ph-fill ph-gavel"></i>ประมูล</button>
-      <button type="button" class="tab" data-tab="profile"><i class="ph ph-user-circle"></i>โปรไฟล์</button>
       <button type="button" class="tab" data-tab="credit"><i class="ph ph-shield-check"></i>รหัสซื้อขาย</button>
+      <button type="button" class="tab tab-profile" data-tab="profile"><i class="ph ph-user-circle"></i>โปรไฟล์</button>
     </div>
   </aside>
 
