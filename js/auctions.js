@@ -114,6 +114,7 @@ function renderList() {
       <div><div class="au-eyebrow">Live Auctions</div><h1 class="au-h1">ประมูลด้วง</h1></div>
       <button type="button" class="btn au-gold" id="au-new"><i class="ph ph-plus"></i>ลงประมูล</button>
     </div>
+    ${window.ldNotice ? window.ldNotice.banner() : ''}
     ${featured && list.filter === 'live' ? featuredHTML(featured) : ''}
     <div class="au-chips" role="group" aria-label="กรองรายการประมูล">
       ${chips.map(([k, l]) => `<button type="button" class="au-chip${list.filter === k ? ' on' : ''}" data-f="${esc(k)}">${esc(l)}</button>`).join('')}
@@ -169,12 +170,15 @@ async function fetchDetail(id) {
   return { a, bids: bids || [] };
 }
 
+/* ชื่อสมาชิกกดเข้าไปดูโปรไฟล์ได้ทุกที่ */
+const profLink = p => p && p.id ? `<a class="au-plink" href="#profile/${esc(p.id)}">${esc(nameOf(p))}</a>` : esc(nameOf(p));
+
 function contactHTML(title, p) {
   const fb = safeUrl(p && p.facebook_url);
   return `
     <div class="au-contact">
       <b>${esc(title)}</b>
-      <div class="au-contact-row"><span class="au-av">${avatarHTML(p)}</span><span>${esc(nameOf(p))}${p && p.page_name ? ` · ${esc(p.page_name)}` : ''}</span></div>
+      <div class="au-contact-row"><span class="au-av">${avatarHTML(p)}</span><span>${profLink(p)}${p && p.page_name ? ` · ${esc(p.page_name)}` : ''}</span></div>
       ${fb ? `<a class="btn primary" href="${esc(fb)}" target="_blank" rel="noopener"><i class="ph-fill ph-facebook-logo"></i>ทักทาง Facebook</a>` : ''}
       ${p && p.line_id ? `<div class="au-contact-line">Line ID: <b>${esc(p.line_id)}</b></div>` : ''}
       ${!fb && !(p && p.line_id) ? '<div class="au-contact-line">ยังไม่ได้ใส่ช่องทางติดต่อในโปรไฟล์</div>' : ''}
@@ -192,7 +196,7 @@ function renderDetail(a, bids) {
     action = '<div class="au-note">รายการนี้ถูกยกเลิกแล้ว</div>';
   } else if (ended) {
     action = a.bid_count
-      ? `<div class="au-win"><i class="ph-fill ph-trophy"></i><div><small>ผู้ชนะประมูล</small><b>${esc(nameOf(a.leader))}</b> ที่ ${baht(a.current_price)}</div></div>`
+      ? `<div class="au-win"><i class="ph-fill ph-trophy"></i><div><small>ผู้ชนะประมูล</small><b>${profLink(a.leader)}</b> ที่ ${baht(a.current_price)}</div></div>`
       : '<div class="au-note">ปิดประมูลแล้ว ไม่มีคนบิด</div>';
     if (a.bid_count && mineSeller) action += contactHTML('ติดต่อผู้ชนะเพื่อนัดส่งและชำระเงิน', a.leader);
     if (a.bid_count && mineLeader) action += contactHTML('ยินดีด้วย! ติดต่อผู้ขายเพื่อชำระเงินและนัดส่ง', a.seller);
@@ -242,7 +246,7 @@ function renderDetail(a, bids) {
       <section class="au-box"><h2>ประวัติการบิด</h2>
         ${bids.length ? `<ol class="au-bids">${bids.map((b, i) => `
           <li${i === 0 ? ' class="top"' : ''}><span class="au-av">${avatarHTML(b.bidder)}</span>
-            <span class="who">${esc(nameOf(b.bidder))}<small>${fmtDate(b.created_at)}</small></span><b>${baht(b.amount)}</b></li>`).join('')}</ol>`
+            <span class="who">${profLink(b.bidder)}<small>${fmtDate(b.created_at)}</small></span><b>${baht(b.amount)}</b></li>`).join('')}</ol>`
           : '<p class="au-desc" style="color:var(--text-3)">ยังไม่มีคนบิด เป็นคนแรกเลย</p>'}
       </section>
     </div>`;
@@ -452,7 +456,7 @@ async function showProfile(id) {
   let reviews = [];
   if (p.twb_code) {
     const { data } = await sb.from('seller_reviews')
-      .select('rating, comment, created_at, rater:profiles(display_name, username, avatar_url)')
+      .select('rating, comment, created_at, rater:profiles(id, display_name, username, avatar_url)')
       .eq('seller_code', p.twb_code).order('created_at', { ascending: false }).limit(30);
     reviews = data || [];
   }
@@ -482,7 +486,7 @@ async function showProfile(id) {
   if (prof.tab === 'reviews') tabBody = !p.twb_code ? '<p class="pf-none">ยังไม่ได้ผูกรหัส TWB จึงยังไม่มีรีวิวผู้ขาย</p>'
     : reviews.length ? reviews.map(r => `
       <div class="sc-review"><div class="sc-review-head"><span class="sc-review-avatar">${avatarHTML(r.rater)}</span>
-        <div class="sc-review-who"><b>${esc(nameOf(r.rater))}</b><span style="color:#9a6f00">${stars(r.rating)}</span></div>
+        <div class="sc-review-who"><b>${profLink(r.rater)}</b><span style="color:#9a6f00">${stars(r.rating)}</span></div>
         <span class="sc-review-date">${fmtDate(r.created_at)}</span></div>
         ${r.comment ? `<p class="sc-review-comment">${esc(r.comment)}</p>` : ''}</div>`).join('')
     : '<p class="pf-none">ยังไม่มีรีวิว</p>';
@@ -499,6 +503,7 @@ async function showProfile(id) {
   }
 
   root.innerHTML = `
+    ${isMe ? '' : '<button type="button" class="mb-back" id="pf-back"><i class="ph ph-arrow-left"></i>ย้อนกลับ</button>'}
     <section class="pf-card">
       <div class="pf-cover"></div>
       <div class="pf-main">
@@ -529,6 +534,8 @@ async function showProfile(id) {
     <div class="pf-list">${tabBody}</div>`;
 
   root.querySelectorAll('.pf-tab').forEach(b => b.addEventListener('click', () => { prof.tab = b.dataset.t; showProfile(id); }));
+  const back = $('#pf-back');
+  if (back) back.addEventListener('click', () => (history.length > 1 ? history.back() : window.go('auction')));
   const edit = $('#pf-edit'); if (edit) edit.addEventListener('click', () => window.openProfileModal());
   $('#pf-share').addEventListener('click', async () => {
     const url = `${location.origin}${location.pathname}#profile/${p.id}`;

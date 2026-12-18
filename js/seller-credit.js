@@ -131,7 +131,7 @@ function reviewCardHTML(r, myId) {
       <div class="sc-review-head">
         <span class="sc-review-avatar">${avatar}</span>
         <div class="sc-review-who">
-          <b>${name}${mine ? ' <span class="mb-pill mb-pill-outline">คุณ</span>' : ''}</b>
+          <b>${r.rater_id ? `<a href="#profile/${esc(r.rater_id)}">${name}</a>` : name}${mine ? ' <span class="mb-pill mb-pill-outline">คุณ</span>' : ''}</b>
           <span class="sc-review-stars">${starsHTML(r.rating, 13)}</span>
         </div>
         <span class="sc-review-date">${fmtDate(r.created_at)}</span>
@@ -173,6 +173,23 @@ function linkedHTML(p, big = false) {
     </div>`;
 }
 
+/* หัวข้อ "รหัสที่ยืนยันตัวตนแล้ว": รหัสที่แอดมินผูกกับบัญชีเว็บแล้ว เจ้าของยืนยันตัวแล้ว จึงโชว์ได้ */
+function verifiedHTML(linked, ratingMap) {
+  const list = Object.entries(linked).sort((a, b) => (parseInt(a[0].slice(3)) || 0) - (parseInt(b[0].slice(3)) || 0));
+  if (!list.length) return '';
+  return `
+    <h3 class="mb-tl-head sc-verified-head"><i class="ph-fill ph-seal-check"></i>รหัสที่ยืนยันตัวตนแล้ว (${list.length})</h3>
+    <p class="sc-verified-sub">เจ้าของรหัสเหล่านี้ผูกบัญชีบนเว็บและผ่านการตรวจสอบจากแอดมินแล้ว กดเพื่อดูโปรไฟล์และรีวิว</p>
+    <div class="sc-verified">${list.map(([code, p]) => {
+      const rt = ratingMap[p.twb_code] || ratingMap[code];
+      return `<a class="sc-vf" href="#profile/${esc(p.id)}">
+        <span class="sc-vf-av">${p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="" loading="lazy">` : '<i class="ph-fill ph-user-circle"></i>'}</span>
+        <span class="sc-vf-mid"><b>${esc(p.display_name || p.username || 'สมาชิก')}</b><small>${esc(p.page_name || '')}</small></span>
+        <span class="sc-vf-end"><span class="mb-pill mb-stg-adult">${esc(p.twb_code)}</span>${rt ? `<small>★ ${esc(rt.avg_rating)}</small>` : ''}</span>
+      </a>`;
+    }).join('')}</div>`;
+}
+
 function sellerCardHTML(s, ratingMap, i = 0, masked = false, linked = null) {
   const rt = ratingMap[s.code];
   return `
@@ -193,7 +210,7 @@ async function renderList(root) {
   const [sellers, ratingMap, linked] = await Promise.all([fetchSellers(), fetchRatingMap(), linkedAccounts()]);
 
   if (state.loadError) {
-    root.innerHTML = `<div class="mb-empty"><i class="ph-fill ph-plug"></i><p>${esc(state.loadError)}</p></div>`;
+    root.innerHTML = `<div class="mb-empty"><i class="ph-fill ph-plug"></i><p>${esc(state.loadError)}</p></div>` + verifiedHTML(linked, ratingMap);
     return;
   }
 
@@ -202,7 +219,8 @@ async function renderList(root) {
     const body = $('#sc-list-body');
     const tip = msg => `<div class="mb-empty"><i class="ph-fill ph-magnifying-glass"></i><p>${msg}</p></div>`;
     if (!q) {
-      body.innerHTML = tip(`มีผู้ขายที่ได้รหัสแล้ว ${sellers.length} คน<br>ถามรหัส TWB จากผู้ขาย แล้วพิมพ์ค้นหาด้านบน เพื่อเช็คว่าชื่อและเฟซบุ๊กตรงกับคนที่คุยอยู่ไหม`);
+      body.innerHTML = tip(`มีผู้ขายที่ได้รหัสแล้ว ${sellers.length} คน<br>ถามรหัส TWB จากผู้ขาย แล้วพิมพ์ค้นหาด้านบน เพื่อเช็คว่าชื่อและเฟซบุ๊กตรงกับคนที่คุยอยู่ไหม`)
+        + verifiedHTML(linked, ratingMap);
       return;
     }
     const wanted = normCode(q);
@@ -309,7 +327,7 @@ async function renderDetail(root, code, masked = false) {
     </div>`;
 
   $('#sc-back').addEventListener('click', () => renderList(root));
-  renderForm($('#sc-form-slot'), seller, profile, myReview);
+  renderForm($('#sc-form-slot'), seller, profile, myReview, masked);
 
   root.querySelectorAll('.sc-review-del').forEach(btn => btn.addEventListener('click', async () => {
     const ok = await confirmDialog({ title: 'ลบรีวิวของฉัน?', message: 'ลบแล้วไม่สามารถกู้คืนได้', danger: true, confirmLabel: 'ลบรีวิว' });
@@ -321,7 +339,7 @@ async function renderDetail(root, code, masked = false) {
   }));
 }
 
-function renderForm(slot, seller, profile, myReview) {
+function renderForm(slot, seller, profile, myReview, masked = false) {
   if (!profile) {
     slot.innerHTML = `
       <div class="login-prompt">

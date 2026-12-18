@@ -145,20 +145,6 @@ sb.auth.onAuthStateChange((event, session) => {
   setTimeout(() => refreshSession(), 0);
 });
 
-function authErrorTh(error) {
-  const m = String(error && error.message || '');
-  if (/Invalid login credentials/i.test(m)) return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
-  if (/Email not confirmed/i.test(m)) return 'ยังไม่ได้ยืนยันอีเมล กดลิงก์ในอีเมลที่เราส่งไปก่อนนะครับ';
-  if (/already registered|already exists/i.test(m)) return 'อีเมลนี้สมัครไว้แล้ว ลองเข้าสู่ระบบแทน';
-  if (/Password should be/i.test(m)) return 'รหัสผ่านต้องยาวอย่างน้อย 6 ตัวอักษร';
-  return m || 'เกิดข้อผิดพลาด';
-}
-
-async function handleLogin(email, password) {
-  const { error } = await sb.auth.signInWithPassword({ email, password });
-  if (error) throw new Error(authErrorTh(error));
-}
-
 /* ฐานข้อมูลรับเฉพาะลิงก์ https:// (กันลิงก์ javascript: ที่ใช้หลอกคนกด) */
 const normUrl = u => {
   u = String(u || '').trim();
@@ -166,28 +152,6 @@ const normUrl = u => {
   if (/^http:\/\//i.test(u)) return 'https://' + u.slice(7);
   return /^https:\/\//i.test(u) ? u : 'https://' + u.replace(/^\/+/, '');
 };
-
-async function handleSignup(email, password, username, pageName, lineId, facebookUrl) {
-  facebookUrl = normUrl(facebookUrl);
-  const { data, error } = await sb.auth.signUp({
-    email, password,
-    options: {
-      emailRedirectTo: location.origin + location.pathname,
-      data: { username, page_name: pageName, line_id: lineId || null, facebook_url: facebookUrl || null },
-    },
-  });
-  if (error) throw new Error(authErrorTh(error));
-  /* โปรเจกต์เปิด "Confirm email": ยังไม่มี session จนกว่าจะกดลิงก์ในอีเมล
-     โปรไฟล์จะถูกสร้างจาก metadata ด้านบนตอนเข้าสู่ระบบครั้งแรก (ensureProfile) */
-  if (!data.session) return 'confirm';
-  const [species, speciesTh] = randomSpecies();
-  const { error: profErr } = await sb.from('profiles').insert({
-    id: data.user.id, username, display_name: username,
-    page_name: pageName, line_id: lineId || null, facebook_url: facebookUrl || null,
-    rank_species: species, rank_species_th: speciesTh,
-  });
-  if (profErr) throw new Error(profErr.message.includes('duplicate') ? 'ชื่อผู้ใช้นี้มีคนใช้แล้ว' : profErr.message);
-}
 
 async function handleCompleteProfile(userId, pageName, lineId, facebookUrl, extra = {}) {
   facebookUrl = normUrl(facebookUrl);
@@ -516,83 +480,26 @@ function openCompleteProfileModal() {
   });
 }
 
+/* เข้าสู่ระบบได้ทาง Google อย่างเดียว (ปิดการสมัครด้วยอีเมล/รหัสผ่านแล้ว) */
 function renderModal() {
-  const isLogin = state.authMode === 'login';
   $('#modal-slot').innerHTML = `
   <div class="modal-overlay" id="modal-overlay">
     <div class="modal">
       <button type="button" class="close" id="modal-close">&times;</button>
-      <h3>${isLogin ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก'}</h3>
-      <p class="sub">${isLogin ? 'เข้าสู่ระบบเพื่อรีวิวผู้ขายและร่วมประมูล' : 'สร้างบัญชีเพื่อร่วมชุมชน LIANGDUANG'}</p>
+      <h3>เข้าสู่ระบบ / สมัครสมาชิก</h3>
+      <p class="sub">ใช้บัญชี Google (Gmail) เพื่อรีวิวผู้ขายและร่วมประมูล</p>
       <button type="button" class="btn primary google-btn" id="google-btn">
-        <img src="https://www.google.com/favicon.ico" alt="" width="18" height="18" style="background:#fff;border-radius:50%;padding:2px">${isLogin ? 'เข้าสู่ระบบด้วย Gmail' : 'สมัครด้วย Gmail'}
+        <img src="https://www.google.com/favicon.ico" alt="" width="18" height="18" style="background:#fff;border-radius:50%;padding:2px">เข้าสู่ระบบด้วย Gmail
       </button>
       <div class="err" id="google-err" style="text-align:center"></div>
-      <p class="sub" style="text-align:center;margin:8px 0 0;font-size:12.5px">กดครั้งเดียว ไม่ต้องตั้งรหัสผ่าน ใช้บัญชี Google ของคุณได้เลย</p>
-      <button type="button" class="divider" id="email-toggle" aria-expanded="false" style="width:100%;background:none;border:none;cursor:pointer;font:inherit"><span>หรือใช้อีเมลอื่น ▾</span></button>
-      <form id="auth-form" hidden>
-        ${isLogin ? '' : `
-        <label for="f-username">ชื่อผู้ใช้ *</label><input id="f-username" required maxlength="24">
-        <label for="f-pagename">ชื่อเพจ/ฟาร์ม *</label><input id="f-pagename" required maxlength="40">`}
-        <label for="f-email">อีเมล</label><input id="f-email" type="email" required>
-        <label for="f-password">รหัสผ่าน</label><input id="f-password" type="password" required minlength="6">
-        ${isLogin ? '' : `
-        <label for="f-line">Line ID (ไม่บังคับ)</label><input id="f-line" maxlength="40">
-        <label for="f-facebook">ลิงก์ Facebook (ต้องมีถ้าจะบิดประมูล)</label><input id="f-facebook" type="url" maxlength="200">`}
-        <div class="err" id="auth-err"></div>
-        <div class="modal-actions">
-          <button type="submit" class="btn primary" id="auth-submit">${isLogin ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก'}</button>
-        </div>
-      </form>
-      <div class="switch">
-        ${isLogin ? 'ยังไม่มีบัญชี?' : 'มีบัญชีอยู่แล้ว?'}
-        <button type="button" id="switch-mode">${isLogin ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ'}</button>
-      </div>
+      <p class="sub" style="text-align:center;margin:8px 0 0;font-size:12.5px">ยังไม่มีบัญชีก็กดปุ่มเดียวกันนี้ ระบบสร้างบัญชีให้อัตโนมัติ ไม่ต้องตั้งรหัสผ่าน</p>
     </div>
   </div>`;
   $('#modal-close').addEventListener('click', closeModal);
   $('#modal-overlay').addEventListener('click', e => { if (e.target.id === 'modal-overlay') closeModal(); });
-  $('#switch-mode').addEventListener('click', () => openAuthModal(isLogin ? 'signup' : 'login'));
-  $('#email-toggle').addEventListener('click', () => {
-    const form = $('#auth-form');
-    form.hidden = !form.hidden;
-    $('#email-toggle').setAttribute('aria-expanded', String(!form.hidden));
-    if (!form.hidden) form.querySelector('input').focus();
-  });
   $('#google-btn').addEventListener('click', async () => {
     try { await handleGoogleLogin(); }
     catch (err) { $('#google-err').textContent = err.message || 'เข้าสู่ระบบด้วย Gmail ไม่สำเร็จ'; }
-  });
-  $('#auth-form').addEventListener('submit', async e => {
-    e.preventDefault();
-    const submitBtn = $('#auth-submit');
-    const errEl = $('#auth-err');
-    errEl.textContent = '';
-    submitBtn.disabled = true;
-    const email = $('#f-email').value.trim();
-    const password = $('#f-password').value;
-    try {
-      if (isLogin) {
-        await handleLogin(email, password);
-      } else {
-        const username = $('#f-username').value.trim();
-        const pageName = $('#f-pagename').value.trim();
-        const lineId = $('#f-line').value.trim();
-        const facebookUrl = $('#f-facebook').value.trim();
-        const result = await handleSignup(email, password, username, pageName, lineId, facebookUrl);
-        if (result === 'confirm') {
-          $('#auth-form').innerHTML = `<p class="sub" style="margin:8px 0 0;font-size:14.5px;color:var(--text-2)">
-            ส่งลิงก์ยืนยันไปที่ <b>${esc(email)}</b> แล้ว กดลิงก์ในอีเมลเพื่อเปิดใช้บัญชี แล้วกลับมาเข้าสู่ระบบได้เลยครับ
-            (ถ้าไม่เจอ ลองดูในโฟลเดอร์สแปม)</p>`;
-          return;
-        }
-      }
-      closeModal();
-      toast(isLogin ? 'เข้าสู่ระบบแล้ว' : 'สมัครสมาชิกสำเร็จ');
-    } catch (err) {
-      errEl.textContent = err.message || 'เกิดข้อผิดพลาด';
-      submitBtn.disabled = false;
-    }
   });
 }
 
