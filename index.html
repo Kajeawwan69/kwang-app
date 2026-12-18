@@ -245,6 +245,74 @@ footer{margin-top:56px;padding:28px 0 40px;border-top:1px solid var(--border)}
 .social-links a i{font-size:16px;color:var(--text-3)}
 .social-links a:hover{border-color:var(--leaf);color:var(--leaf-deep)}
 .social-links a:hover i{color:var(--leaf-deep)}
+
+/* ===== v2: feature + trust sections ===== */
+.sec-head{text-align:center;max-width:680px;margin:0 auto 34px}
+.sec-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;letter-spacing:.08em;color:var(--chitin);
+  padding:6px 14px;border-radius:100px;background:color-mix(in srgb,var(--gold) 16%,transparent);border:1px solid color-mix(in srgb,var(--gold) 40%,transparent)}
+.sec-head h2{font-size:clamp(26px,3.6vw,38px);font-weight:600;line-height:1.3;margin-top:14px}
+.sec-head .en-sub{display:block;font-family:var(--display-serif);font-style:italic;font-weight:400;font-size:15px;color:var(--text-3);margin-top:8px}
+.sec-head p{color:var(--text-2);margin:12px 0 0}
+#features{padding-top:84px;scroll-margin-top:70px}
+.feat-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
+.feat{grid-column:span 2;position:relative;overflow:hidden;background:var(--surface);border:1px solid rgba(23,44,32,.10);border-radius:22px;padding:26px 24px;
+  box-shadow:0 1px 2px rgba(16,22,15,.04),0 14px 34px -22px rgba(16,22,15,.4);transition:transform 220ms cubic-bezier(.16,1,.3,1),box-shadow 220ms ease}
+a.feat{color:inherit;display:block}
+a.feat:hover{transform:translateY(-4px);box-shadow:0 2px 4px rgba(16,22,15,.05),0 24px 44px -22px rgba(16,22,15,.45);color:inherit}
+.feat .ico{width:50px;height:50px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:24px;color:var(--leaf-deep);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--leaf) 14%,#fff),color-mix(in srgb,var(--gold) 26%,#fff))}
+.feat h3{font-size:19px;font-weight:600;margin-top:16px}
+.feat h3 small{font-family:var(--display-serif);font-style:italic;font-weight:400;font-size:13.5px;color:var(--text-3);margin-left:6px}
+.feat p{margin:6px 0 0;font-size:14.5px;color:var(--text-2);line-height:1.6}
+.feat .tag{position:absolute;top:18px;right:18px;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:100px;
+  background:color-mix(in srgb,var(--gold) 18%,transparent);color:var(--chitin);border:1px solid color-mix(in srgb,var(--gold) 40%,transparent)}
+.feat.wide{grid-column:span 3}
+.feat.dark{color:#fff;border-color:rgba(215,182,91,.28);
+  background:radial-gradient(420px 220px at 100% -10%, rgba(215,182,91,.32), transparent 65%),linear-gradient(150deg,var(--forest-light),var(--forest-deep))}
+.feat.dark h3{color:#fff}.feat.dark h3 small{color:rgba(255,255,255,.55)}
+.feat.dark p{color:rgba(255,255,255,.78)}
+.feat.dark .ico{color:var(--gold);background:rgba(215,182,91,.14);border:1px solid rgba(215,182,91,.35)}
+.feat.dark::after{content:"";position:absolute;right:-30px;bottom:-40px;width:200px;height:200px;background:url(img/beetle.png) no-repeat center/contain;opacity:.1;transform:rotate(-14deg);pointer-events:none}
+.feat .go{display:inline-flex;align-items:center;gap:6px;margin-top:14px;font-size:14px;font-weight:600;color:var(--leaf-deep)}
+.feat.dark .go{color:var(--gold-light)}
+.feat .go i{transition:transform 180ms ease}
+a.feat:hover .go i{transform:translateX(4px)}
+@media(max-width:900px){.feat-grid{grid-template-columns:repeat(2,1fr)}.feat,.feat.wide{grid-column:span 1}}
+@media(max-width:600px){.feat-grid{grid-template-columns:1fr}}
+
+#trust{scroll-margin-top:70px}
+.trust-band{position:relative;overflow:hidden;border-radius:28px;padding:52px 40px;color:#fff;
+  background:radial-gradient(700px 300px at 90% -20%, color-mix(in oklch, var(--copper) 55%, rgba(215,182,91,.2)), transparent 60%),
+    linear-gradient(160deg,var(--forest-light),var(--forest-deep) 70%);box-shadow:0 30px 60px -30px rgba(13,24,17,.7)}
+@media(max-width:640px){.trust-band{padding:40px 22px;border-radius:22px}}
+.trust-band .sec-head h2{color:#fff}
+.trust-band .sec-head .en-sub{color:rgba(255,255,255,.55)}
+.trust-band .sec-head p{color:rgba(255,255,255,.78)}
+.trust-band .sec-eyebrow{color:var(--gold-light);background:rgba(215,182,91,.12);border-color:rgba(215,182,91,.35)}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;counter-reset:step;position:relative}
+@media(max-width:900px){.steps{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.steps{grid-template-columns:1fr}}
+.step{position:relative;padding:22px 20px;border-radius:18px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.step::before{counter-increment:step;content:"0" counter(step);font-family:var(--display-serif);font-size:30px;font-weight:600;line-height:1;
+  color:var(--gold);display:block;margin-bottom:12px}
+.step i{position:absolute;top:22px;right:20px;font-size:22px;color:rgba(232,207,142,.7)}
+.step b{display:block;font-size:16px;font-weight:600}
+.step span{display:block;font-size:13.5px;color:rgba(255,255,255,.7);margin-top:4px;line-height:1.55}
+.trust-cta{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:30px}
+.trust-cta .btn{display:inline-flex;align-items:center;gap:8px;border-radius:100px}
+.trust-cta .btn.primary{background:color-mix(in oklch, var(--copper) 60%, var(--gold));color:var(--ink)}
+.trust-cta .btn.ghost{color:#fff;border-color:rgba(255,255,255,.28)}
+.trust-cta .btn.ghost:hover{border-color:var(--gold-light);color:var(--gold-light)}
+
+.join{margin-top:56px;text-align:center;padding:8px 0 0}
+.join h2{font-size:clamp(24px,3.2vw,32px);font-weight:600}
+.join p{color:var(--text-2);margin:8px 0 22px}
+.join .btn{display:inline-flex;align-items:center;gap:10px;border-radius:100px;padding:15px 32px;
+  background:linear-gradient(135deg,var(--forest-light),var(--forest-deep));color:var(--gold-light);box-shadow:0 14px 30px -14px rgba(13,24,17,.7)}
+.join .btn:hover{color:#fff;filter:brightness(1.15)}
+.topnav .navlinks{flex-grow:0;margin-left:36px}
+.topnav .navlinks a:hover{color:var(--gold-light)}
 </style>
 </head>
 <body>
@@ -278,6 +346,7 @@ footer{margin-top:56px;padding:28px 0 40px;border-top:1px solid var(--border)}
 <nav class="topnav" id="site-nav">
   <div class="wrap nav-inner">
     <div class="brand"><img class="brand-photo" src="img/beetle.png" alt=""><b>LIANGDUANG<small>BY PHUBAOKHAIDUANGBEETLES</small></b></div>
+    <div class="navlinks"><a href="#features">ฟีเจอร์</a><a href="#trust">รหัสซื้อขาย</a></div>
     <a class="btn primary nav-cta" href="community.html">เข้าสู่เว็บไซต์</a>
   </div>
 </nav>
@@ -425,7 +494,7 @@ footer{margin-top:56px;padding:28px 0 40px;border-top:1px solid var(--border)}
           <p class="fine" style="font-style:italic">Born from Thailand. Built for Beetle Keepers Worldwide.</p>
           <div class="hero-cta-group">
             <a class="btn primary" href="community.html">เข้าสู่เว็บไซต์<i class="ph ph-arrow-right"></i></a>
-            <a class="btn ghost" href="#final">ดูรายละเอียดแอป<i class="ph ph-arrow-right"></i></a>
+            <a class="btn ghost" href="#features">ดูว่ามีอะไรบ้าง<i class="ph ph-arrow-right"></i></a>
           </div>
         </div>
       </div>
@@ -433,19 +502,59 @@ footer{margin-top:56px;padding:28px 0 40px;border-top:1px solid var(--border)}
   </div>
 
 <div class="wrap">
-  <div class="final reveal" id="final">
-    <h2>เตรียมพบกับแอปเลี้ยงด้วง<br><span class="final-appname">กว่าง<span class="en">(KWANG)</span></span></h2>
-    <div class="final-story">
-      <p>ทุกคนคงเจอปัญหาเลี้ยงด้วง ตอนแรกก็จะจำได้ว่าเลี้ยงอะไร กี่ตัว เปลี่ยนอาหารวันไหนหรือยัง แต่พอมันเรียกกองทัพ หรือเพื่อนๆมันมา มันเยอะจนตาลาย จนทำไม่ถูกว่าจะเริ่มจากตัวไหนก่อนดี แอปนี้จึงจะมาแก้ปัญหานั้นครับ</p>
-      <p class="final-story-en">Every keeper knows the feeling — at first you remember exactly what you have, but once the colony grows into an army of beetle friends, it's easy to lose track of where to even start. KWANG exists to solve exactly that.</p>
+  <section id="features" class="reveal">
+    <div class="sec-head">
+      <span class="sec-eyebrow"><i class="ph-fill ph-leaf"></i>มีอะไรใน LIANGDUANG</span>
+      <h2>ซื้อขายด้วงอย่างมั่นใจ<br>ในที่เดียว</h2>
+      <span class="en-sub">Trade beetles with confidence.</span>
     </div>
-    <div class="final-features">
-      <div class="final-feature"><i class="ph-fill ph-bug"></i><span>บันทึกด้วงแต่ละตัวได้ครบทุกช่วงชีวิต ไข่ → L1-L3 → ดักแด้ → ตัวเต็มวัย</span></div>
-      <div class="final-feature"><i class="ph-fill ph-bell-ringing"></i><span>แจ้งเตือนอัตโนมัติเมื่อถึงเวลาเปลี่ยนอาหารหรือดูแล</span></div>
-      <div class="final-feature"><i class="ph-fill ph-cloud-sun"></i><span>เช็คสภาพอากาศเทียบกับช่วงที่เหมาะกับการเลี้ยงด้วง</span></div>
-      <div class="final-feature"><i class="ph-fill ph-floppy-disk"></i><span>สำรองและย้ายข้อมูลด้วยไฟล์ export/import ได้เอง</span></div>
+    <div class="feat-grid">
+      <a class="feat dark" href="community.html">
+        <span class="ico"><i class="ph-fill ph-gavel"></i></span>
+        <h3>ประมูลด้วง<small>Live auctions</small></h3>
+        <p>ลงประมูลและบิดด้วงกับผู้ขายที่ยืนยันตัวตนแล้ว เห็นราคาและเวลาปิดชัดเจน</p>
+        <span class="tag" style="background:rgba(215,182,91,.18);color:var(--gold-light);border-color:rgba(215,182,91,.4)">เร็วๆ นี้</span>
+      </a>
+      <a class="feat" href="community.html">
+        <span class="ico"><i class="ph-fill ph-user-circle"></i></span>
+        <h3>โปรไฟล์สมาชิก<small>Keeper profile</small></h3>
+        <p>หน้าของคุณเอง รวมรหัส TWB คะแนนรีวิว และรายการประมูลทั้งหมดไว้ที่เดียว</p>
+        <span class="tag">เร็วๆ นี้</span>
+      </a>
+      <a class="feat" href="community.html">
+        <span class="ico"><i class="ph-fill ph-shield-check"></i></span>
+        <h3>รหัสซื้อขาย TWB<small>Verified sellers</small></h3>
+        <p>ตรวจสอบรหัสผู้ขายก่อนโอน ดูรีวิวและเรตติ้งจากผู้ซื้อจริง</p>
+        <span class="go">เช็ครหัสผู้ขาย<i class="ph ph-arrow-right"></i></span>
+      </a>
     </div>
-    <span class="soon-badge"><span class="dot"></span>Coming soon!</span>
+  </section>
+
+  <section id="trust" class="reveal">
+    <div class="trust-band">
+      <div class="sec-head">
+        <span class="sec-eyebrow"><i class="ph-fill ph-seal-check"></i>ซื้อขายอย่างมั่นใจ</span>
+        <h2>รหัสสมาชิก TWB<br>ยืนยันตัวตนผู้ขายในกลุ่ม</h2>
+        <span class="en-sub">Trade with keepers you can trust.</span>
+      </div>
+      <div class="steps">
+        <div class="step"><i class="ph ph-identification-card"></i><b>สมัครรหัสสมาชิก</b><span>ผู้ขายกรอกข้อมูลยืนยันตัวตนผ่านแบบฟอร์ม</span></div>
+        <div class="step"><i class="ph ph-user-check"></i><b>แอดมินตรวจสอบ</b><span>ทีมงานตรวจข้อมูลก่อนอนุมัติ เช็คสถานะได้ด้วยเบอร์โทร</span></div>
+        <div class="step"><i class="ph ph-seal-check"></i><b>ได้รหัส TWB</b><span>ใช้โชว์ในกลุ่ม Facebook ว่าเป็นผู้ขายที่ผ่านการยืนยันแล้ว</span></div>
+        <div class="step"><i class="ph ph-star"></i><b>รีวิวและเรตติ้ง</b><span>ผู้ซื้อให้ดาวและคอมเมนต์จากประสบการณ์จริง</span></div>
+      </div>
+      <div class="trust-cta">
+        <a class="btn primary" href="community.html">ตรวจสอบรหัสผู้ขาย<i class="ph ph-arrow-right"></i></a>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="wrap">
+  <div class="join reveal">
+    <h2>พร้อมเข้าร่วมชุมชนคนเลี้ยงด้วงแล้วหรือยัง</h2>
+    <p>เช็ครหัสผู้ขายได้ทันที สมัครสมาชิกฟรีเพื่อรีวิวผู้ขาย และร่วมประมูล</p>
+    <a class="btn" href="community.html">เข้าสู่ LIANGDUANG<i class="ph ph-arrow-right"></i></a>
   </div>
 
   <footer class="reveal">

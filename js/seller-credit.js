@@ -323,8 +323,7 @@ async function go() {
   if (root) await renderList(root);
 }
 
-/* รีโหลดทุกครั้งที่กดกลับมาแท็บนี้ กันข้อมูลค้าง */
-const creditTabBtn = document.querySelector('.tab[data-tab="credit"]');
-if (creditTabBtn) creditTabBtn.addEventListener('click', go);
+/* รีโหลดทุกครั้งที่เปิดแท็บนี้ กันข้อมูลค้าง */
+window.addEventListener('tab-shown', e => { if (e.detail.tab === 'credit') go(); });
 
 })();
