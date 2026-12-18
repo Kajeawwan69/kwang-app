@@ -197,6 +197,7 @@ function renderDetail(a, bids) {
     if (a.bid_count && mineLeader) action += `<a class="btn ghost" href="#credit" style="justify-content:center">หลังได้ของแล้ว รีวิวผู้ขาย ${esc(a.seller_code)}</a>`;
   } else if (mineSeller) {
     action = `<div class="au-note">นี่คือรายการของคุณ${a.bid_count ? '' : ' · ยังไม่มีคนบิด'}</div>
+      <button type="button" class="btn primary au-share-btn" style="justify-content:center"><i class="ph-fill ph-share-network"></i>แชร์ลิงก์ประมูลนี้</button>
       ${a.bid_count ? '' : '<button type="button" class="btn ghost" id="au-cancel" style="color:#d13a4a">ยกเลิกรายการนี้</button>'}`;
   } else if (mineLeader) {
     action = `<div class="au-lead"><i class="ph-fill ph-crown"></i>คุณเป็นผู้นำอยู่ที่ ${baht(a.current_price)}</div>`;
@@ -216,7 +217,8 @@ function renderDetail(a, bids) {
       </form>`;
   }
   root.innerHTML = `
-    <button type="button" class="mb-back" id="au-back"><i class="ph ph-arrow-left"></i>รายการประมูลทั้งหมด</button>
+    <div class="au-topbar"><button type="button" class="mb-back" id="au-back"><i class="ph ph-arrow-left"></i>รายการประมูลทั้งหมด</button>
+      <button type="button" class="au-share au-share-btn"><i class="ph ph-share-network"></i>แชร์</button></div>
     <div class="au-detail">
       <div class="au-detail-photo">${photoHTML(a, 96)}</div>
       <div class="au-detail-info">
@@ -246,6 +248,7 @@ function renderDetail(a, bids) {
     </div>`;
 
   $('#au-back').addEventListener('click', () => window.go('auction'));
+  root.querySelectorAll('.au-share-btn').forEach(b => b.addEventListener('click', () => shareAuction(a)));
   const cancel = $('#au-cancel');
   if (cancel) cancel.addEventListener('click', async () => {
     if (!window.confirm('ยกเลิกรายการประมูลนี้?')) return;
@@ -291,6 +294,18 @@ async function refreshDetail(id) {
   } catch (err) {
     $('#auction-root').innerHTML = `<div class="empty">โหลดไม่สำเร็จ: ${esc(err.message)}</div>`;
   }
+}
+
+/* แชร์ลิงก์ประมูล: มือถือเปิดเมนูแชร์ของเครื่อง (Facebook/Line ฯลฯ) คอมคัดลอกลิงก์ */
+async function shareAuction(a) {
+  const url = `${location.origin}${location.pathname}#auction/${a.id}`;
+  const text = `ประมูล ${a.title} ราคาตอนนี้ ${baht(a.current_price)} ที่ LIANGDUANG`;
+  if (navigator.share) {
+    try { await navigator.share({ title: a.title, text, url }); return; }
+    catch (err) { if (err && err.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); toast('คัดลอกลิงก์แล้ว วางในโพสต์หรือแชทได้เลย'); }
+  catch { window.prompt('คัดลอกลิงก์นี้', url); }
 }
 
 async function showDetail(id) {
@@ -367,7 +382,7 @@ function openCreate() {
     try {
       let imageUrl = null;
       if (file) {
-        const blob = await window.resizeImage(file, 1600, 0.85);
+        const blob = await window.resizeImage(file, 1200, 0.8); /* ไฟล์เล็กลง ประหยัดโควตาแบนด์วิดท์ฟรีของ Supabase */
         const path = `${p.id}/${Date.now()}.jpg`;
         const { error: upErr } = await sb.storage.from('auction-images').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
         if (upErr) throw new Error('อัปโหลดรูปไม่สำเร็จ: ' + upErr.message);

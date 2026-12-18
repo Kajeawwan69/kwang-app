@@ -338,6 +338,67 @@ async function loadAdminData() {
   renderAdminBody((data || []).map(m => ({ ...m, twb_phone: phones[m.id] || '' })));
 }
 
+/* ---------- เช็คคำขอผูกรหัส TWB กับ Google Sheet (ระบบสมัครรหัส) ---------- */
+/* หลักที่เชื่อได้: เบอร์โทรในชีตต้องเป็นของรหัสที่ขอ  ชื่อ/เพจใช้เป็นแค่ข้อมูลประกอบ เพราะชีตเก็บชื่อจริงภาษาไทย */
+const normCode = c => {
+  const m = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').match(/^([A-Z]*)0*(\d+)$/);
+  return m ? m[1] + m[2] : String(c || '').toUpperCase().trim();
+};
+const normName = s => String(s || '').toLowerCase().replace(/^(นาย|นางสาว|นาง|น\.ส\.)\s*/, '').replace(/[^a-z0-9\u0E00-\u0E7F]/g, '');
+const nameHint = (mine, sheet) => {
+  const a = mine.split('|').map(normName).filter(x => x.length >= 3);
+  const b = sheet.map(normName).filter(x => x.length >= 3);
+  return a.some(x => b.some(y => x.includes(y) || y.includes(x)));
+};
+let approvedCache = null;
+async function sheetSellers() {
+  if (!approvedCache) {
+    approvedCache = fetch(`${window.SELLER_API_URL}?page=api&action=approvedSellers`).then(r => r.json())
+      .then(j => (j.ok ? j.items || [] : [])).catch(() => []);
+  }
+  return approvedCache;
+}
+async function checkOneTwb(el) {
+  const code = el.dataset.code, phone = el.dataset.phone, mine = el.dataset.name;
+  const want = normCode(code);
+  const set = (cls, html, rank) => { el.className = 'twb-check ' + cls; el.innerHTML = html; el.closest('.admin-req').dataset.rank = rank; };
+  if (!window.SELLER_API_URL) { set('warn', '<i class="ph-fill ph-warning"></i>เช็คกับชีตไม่ได้', 2); return; }
+  try {
+    const [res, sellers] = await Promise.all([
+      phone ? fetch(`${window.SELLER_API_URL}?page=api&action=myStatus&phone=${encodeURIComponent(phone)}`).then(r => r.json()) : Promise.resolve({ ok: true, items: [] }),
+      sheetSellers(),
+    ]);
+    const items = (res && res.ok && res.items) || [];
+    const hit = items.find(i => normCode(i.memberCode) === want);
+    const bySheetCode = sellers.find(s => normCode(s.code) === want);
+    const sheetLine = x => `ในชีต: <b>${esc(x.name || '-')}</b>${x.facebook ? ` · FB ${esc(x.facebook)}` : ''}`;
+    if (hit && hit.status === 'ลงระบบแล้ว') {
+      const similar = nameHint(mine, [hit.name, hit.facebook]);
+      set('ok', `<i class="ph-fill ph-check-circle"></i><span><b>รหัสกับเบอร์ตรงกับชีต</b>${similar ? ' · ชื่อคล้ายกัน' : ''}<br>${sheetLine(hit)}</span>`, 0);
+    } else if (hit) {
+      set('warn', `<i class="ph-fill ph-hourglass-medium"></i><span>เบอร์ตรงกับรหัสนี้ แต่ในชีตสถานะเป็น "${esc(hit.status || '-')}"<br>${sheetLine(hit)}</span>`, 1);
+    } else if (items.length) {
+      const codes = items.map(i => i.memberCode).filter(Boolean).map(esc).join(', ') || 'ยังไม่มีรหัส';
+      set('bad', `<i class="ph-fill ph-x-circle"></i><span><b>ไม่ตรง:</b> เบอร์นี้ในชีตเป็นของ ${codes} (${esc(items[0].name || '-')})</span>`, 3);
+    } else if (bySheetCode) {
+      const similar = nameHint(mine, [bySheetCode.name, bySheetCode.facebook]);
+      set('warn', `<i class="ph-fill ph-question"></i><span><b>ไม่พบเบอร์นี้ในชีต</b> (อาจสมัครด้วยเบอร์อื่น)${similar ? ' · ชื่อคล้ายเจ้าของรหัส' : ''}<br>${sheetLine(bySheetCode)}</span>`, 2);
+    } else {
+      set('bad', '<i class="ph-fill ph-x-circle"></i><span><b>ไม่พบทั้งรหัสและเบอร์นี้ในชีต</b></span>', 3);
+    }
+  } catch {
+    set('warn', '<i class="ph-fill ph-warning"></i>เช็คกับชีตไม่สำเร็จ ลองเปิดแผงนี้ใหม่', 2);
+  }
+}
+async function checkTwbRequests(body) {
+  const els = [...body.querySelectorAll('.twb-check')];
+  if (!els.length) return;
+  await Promise.all(els.map(checkOneTwb));
+  /* เรียงให้อันที่ตรงกันขึ้นก่อน */
+  const box = els[0].closest('.admin-req').parentElement;
+  [...box.querySelectorAll('.admin-req')].sort((a, b) => (+a.dataset.rank || 0) - (+b.dataset.rank || 0)).forEach(r => box.appendChild(r));
+}
+
 function renderAdminBody(members) {
   const body = $('#admin-body');
   const isAdmin = state.profile.role === 'admin';
@@ -355,6 +416,8 @@ function renderAdminBody(members) {
             <span style="color:var(--text-3)"> · ${esc(m.page_name || '-')}</span>
             ${/^https:\/\//i.test(m.facebook_url || '') ? ` · <a href="${esc(m.facebook_url)}" target="_blank" rel="noopener">Facebook</a>` : ''}<br>
             ขอผูก <b>${esc(m.twb_requested)}</b> · เบอร์ <b>${esc(m.twb_phone || '-')}</b></span>
+          <div class="twb-check" data-code="${esc(m.twb_requested)}" data-phone="${esc(m.twb_phone || '')}"
+            data-name="${esc([m.display_name, m.username, m.page_name].filter(Boolean).join('|'))}"><i class="ph ph-spinner"></i>กำลังเช็คกับชีต...</div>
           <button type="button" class="btn primary twb-approve" data-id="${m.id}" data-code="${esc(m.twb_requested)}">อนุมัติ</button>
           <button type="button" class="btn ghost twb-reject" data-id="${m.id}">ปฏิเสธ</button>
         </div>`).join('')}
@@ -377,6 +440,7 @@ function renderAdminBody(members) {
           </tr>`).join('')}
       </tbody>
     </table>`;
+  checkTwbRequests(body);
   const setCode = async (btn, id, code, msg) => {
     btn.disabled = true;
     const { error } = await sb.rpc('set_twb_code', { target_id: id, code });
