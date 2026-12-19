@@ -95,6 +95,8 @@ window.getCurrentProfile = () => state.profile;
 /* ให้ไฟล์อื่น (เช่น seller-credit.js) เปิด modal login ตัวเดียวกันได้ */
 window.openAuthModal = mode => openAuthModal(mode);
 window.openProfileModal = () => openProfileModal();
+window.ldLogout = () => handleLogout();
+window.ldOpenAdmin = () => openAdminModal();
 window.resizeImage = (f, d, q, t) => resizeImage(f, d, q, t);
 window.ldToast = msg => toast(msg);
 window.refreshSession = () => refreshSession();
@@ -237,6 +239,10 @@ function openProfileModal() {
           <span class="rank-chip">${p.twb_code ? `<i class="ph-fill ph-seal-check"></i>${esc(p.twb_code)}` : 'ยังไม่ผูกรหัส TWB'}</span>
         </div>
       </div>
+      <div class="pm-actions">
+        ${['admin', 'moderator'].includes(p.role) ? `<button type="button" class="pm-act" id="admin-link"><i class="ph-fill ph-shield-check"></i>แผงควบคุมผู้ดูแล</button>` : ''}
+        <button type="button" class="pm-act danger" id="logout-btn"><i class="ph ph-sign-out"></i>ออกจากระบบ</button>
+      </div>
       <form id="profile-form">
         <label for="pf-displayname">ชื่อที่แสดง *</label><input id="pf-displayname" required maxlength="40" value="${esc(p.display_name || p.username || '')}">
         <label for="pf-pagename">ชื่อเพจ/ฟาร์ม *</label><input id="pf-pagename" required maxlength="40" value="${esc(p.page_name || '')}">
@@ -247,8 +253,6 @@ function openProfileModal() {
         <div class="err" id="profile-err"></div>
         <div class="modal-actions"><button type="submit" class="btn primary" id="profile-submit" style="flex:1">บันทึก</button></div>
       </form>
-      ${['admin', 'moderator'].includes(p.role) ? `<button type="button" class="logout-link" id="admin-link" style="color:var(--leaf-deep)"><i class="ph-fill ph-shield-check"></i>แผงควบคุมผู้ดูแล</button>` : ''}
-      <button type="button" class="logout-link" id="logout-btn"><i class="ph-fill ph-sign-out"></i>ออกจากระบบ</button>
     </div>
   </div>`;
   $('#profile-close').addEventListener('click', closeModal);

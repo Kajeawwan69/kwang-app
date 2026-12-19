@@ -702,6 +702,10 @@ async function showProfile(id) {
           ${isMe ? '<button type="button" class="btn ghost" id="pf-edit">แก้ไขโปรไฟล์</button>' : ''}
           <button type="button" class="btn primary" id="pf-share"><i class="ph ph-link"></i>แชร์โปรไฟล์</button>
         </div>
+        ${isMe ? `<div class="pm-actions pf-acc">
+          ${['admin', 'moderator'].includes(mine.role) ? '<button type="button" class="pm-act" id="pf-admin"><i class="ph-fill ph-shield-check"></i>แผงควบคุมผู้ดูแล</button>' : ''}
+          <button type="button" class="pm-act danger" id="pf-logout"><i class="ph ph-sign-out"></i>ออกจากระบบ</button>
+        </div>` : ''}
       </div>
     </section>
     ${twbBox}
@@ -719,6 +723,8 @@ async function showProfile(id) {
   const back = $('#pf-back');
   if (back) back.addEventListener('click', () => (history.length > 1 ? history.back() : window.go('auction')));
   const edit = $('#pf-edit'); if (edit) edit.addEventListener('click', () => window.openProfileModal());
+  const out = $('#pf-logout'); if (out) out.addEventListener('click', () => window.ldLogout && window.ldLogout());
+  const adm = $('#pf-admin'); if (adm) adm.addEventListener('click', () => window.ldOpenAdmin && window.ldOpenAdmin());
   $('#pf-share').addEventListener('click', async () => {
     const url = `${location.origin}${location.pathname}#profile/${p.id}`;
     try { await navigator.clipboard.writeText(url); toast('คัดลอกลิงก์โปรไฟล์แล้ว'); }

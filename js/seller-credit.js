@@ -155,7 +155,11 @@ async function linkedAccounts() {
   if (!linkedCache) {
     linkedCache = sb.from('profiles').select('id, display_name, username, avatar_url, page_name, facebook_url, line_id, twb_code')
       .not('twb_code', 'is', null)
-      .then(({ data }) => Object.fromEntries((data || []).map(p => [normCode(p.twb_code) || p.twb_code, p])))
+      .then(({ data }) => {
+        const map = Object.fromEntries((data || []).map(p => [normCode(p.twb_code) || p.twb_code, p]));
+        Object.defineProperty(map, '_all', { value: data || [] }); /* TWBADMIN ใช้ร่วมกันได้หลายบัญชี */
+        return map;
+      })
       .catch(() => ({}));
   }
   return linkedCache;
@@ -175,7 +179,8 @@ function linkedHTML(p, big = false) {
 
 /* หัวข้อ "รหัสที่ยืนยันตัวตนแล้ว": รหัสที่แอดมินผูกกับบัญชีเว็บแล้ว เจ้าของยืนยันตัวแล้ว จึงโชว์ได้ */
 function verifiedHTML(linked, ratingMap) {
-  const list = Object.entries(linked).sort((a, b) => (parseInt(a[0].slice(3)) || 0) - (parseInt(b[0].slice(3)) || 0));
+  const list = (linked._all || Object.values(linked)).map(p => [normCode(p.twb_code) || p.twb_code, p])
+    .sort((a, b) => (parseInt(a[0].slice(3)) || 0) - (parseInt(b[0].slice(3)) || 0));
   if (!list.length) return '';
   return `
     <h3 class="mb-tl-head sc-verified-head"><i class="ph-fill ph-seal-check"></i>รหัสที่ยืนยันตัวตนแล้ว (${list.length})</h3>

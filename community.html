@@ -422,6 +422,16 @@ button.mb-tile:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(16,22
   border-top:1px solid var(--border);background:none;border-left:none;border-right:none;border-bottom:none;
   color:#d13a4a;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
 .logout-link + .logout-link{margin-top:10px;padding-top:0;border-top:none}
+.pm-actions{display:flex;gap:8px;margin:-6px 0 6px;flex-wrap:wrap}
+.pm-act{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;padding:9px 12px;white-space:nowrap;
+  border-radius:100px;border:1px solid var(--border);background:var(--surface-2);color:var(--leaf-deep);
+  font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
+.pm-act i{font-size:16px}
+.pm-act:hover{border-color:var(--leaf);background:var(--surface)}
+.pm-act.danger{color:#c2413a;background:#fdf1ef;border-color:#f3cdc7}
+.pm-act.danger:hover{background:#fbe4e0;border-color:#e9a99f}
+.pf-acc{width:100%;margin:16px 0 0;padding-top:14px;border-top:1px solid var(--border)}
+.pf-acc .pm-act{flex:1 1 0;max-width:230px}
 .admin-summary{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
 .admin-count{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--text-2);
   background:var(--surface-2);border:1px solid var(--border);padding:5px 10px;border-radius:100px}
