@@ -34,7 +34,7 @@ const timeAgo = iso => {
   if (h < 24) return `${h} ชม.ที่แล้ว`;
   const d = Math.floor(h / 24);
   if (d < 30) return `${d} วันที่แล้ว`;
-  return new Date(iso).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+  return new Date(iso).toLocaleDateString(window.LD_LOCALE || 'th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
 };
 
 async function resizeImage(file, maxDim = 1600, quality = 0.82, type = 'image/jpeg') {

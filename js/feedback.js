@@ -9,7 +9,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const toast = msg => window.ldToast && window.ldToast(msg);
 const fmtDate = iso => {
-  try { return new Date(iso).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+  try { return new Date(iso).toLocaleString(window.LD_LOCALE || 'th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
   catch { return ''; }
 };
 const CATS = ['ข้อเสนอแนะ', 'แจ้งปัญหาการใช้งาน', 'แจ้งผู้ใช้ที่น่าสงสัย', 'อื่นๆ'];
@@ -31,13 +31,23 @@ function rowHTML(f, staff) {
     </div>`;
 }
 
+/* วันที่ในโหมดภาษาอังกฤษ: '19 ธ.ค. 2569' -> '19 Dec 2026' */
+const TH_MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const EN_MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function clDate(d) {
+  if (window.LD_LANG !== 'en') return d;
+  const m = String(d).match(/^(\d+) (\S+) (\d{4})$/);
+  const i = m ? TH_MON.indexOf(m[2]) : -1;
+  return i < 0 ? d : `${m[1]} ${EN_MON[i]} ${m[3] - 543}`;
+}
+
 /* สรุปการอัปเดตแต่ละเวอร์ชัน: เวอร์ชันล่าสุดเปิดไว้ อันเก่ากดดูได้ */
 function changelogHTML() {
   const log = window.LD_CHANGELOG || [];
   if (!log.length) return '';
   const block = (c, open) => `
     <details class="cl-ver"${open ? ' open' : ''}>
-      <summary><b>เวอร์ชัน ${esc(c.v)}</b><span>${esc(c.date)}</span>${open ? '<em>ล่าสุด</em>' : ''}</summary>
+      <summary><b>เวอร์ชัน ${esc(c.v)}</b><span>${esc(clDate(c.date))}</span>${open ? '<em>ล่าสุด</em>' : ''}</summary>
       <ul>${c.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
     </details>`;
   return `<h2 class="fb-h2"><i class="ph-fill ph-sparkle"></i> อัปเดตเว็บ</h2>

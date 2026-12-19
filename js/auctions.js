@@ -8,12 +8,12 @@ const sb = window.sb;
 const $ = sel => document.querySelector(sel);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const baht = n => '฿' + Number(n || 0).toLocaleString('th-TH');
+const baht = n => '฿' + Number(n || 0).toLocaleString(window.LD_LOCALE || 'th-TH');
 const toast = msg => window.ldToast && window.ldToast(msg);
 const me = () => (window.getCurrentProfile && window.getCurrentProfile()) || null;
 const safeUrl = u => (/^https:\/\//i.test(String(u || '')) ? String(u) : '');
 const fmtDate = iso => {
-  try { return new Date(iso).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+  try { return new Date(iso).toLocaleString(window.LD_LOCALE || 'th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
   catch { return ''; }
 };
 
