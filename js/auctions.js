@@ -717,6 +717,7 @@ async function showProfile(id) {
       </div>
     </section>
     ${twbBox}
+    ${isMe && ['admin', 'moderator'].includes(mine.role) ? '<section class="pf-usage" id="pf-usage"></section>' : ''}
     <div class="pf-stats">
       <div class="dark"><small>คะแนนผู้ขาย</small><b>${avg}${rating ? ' <span>★</span>' : ''}</b><small>${rating ? `จาก ${rating.review_count} รีวิว` : 'ยังไม่มีรีวิว'}</small></div>
       <div><small>ลงประมูล</small><b>${(selling || []).length}</b><small>เปิดอยู่ ${(selling || []).filter(a => !isEnded(a)).length}</small></div>
@@ -733,6 +734,7 @@ async function showProfile(id) {
   const edit = $('#pf-edit'); if (edit) edit.addEventListener('click', () => window.openProfileModal());
   const out = $('#pf-logout'); if (out) out.addEventListener('click', () => window.ldLogout && window.ldLogout());
   const adm = $('#pf-admin'); if (adm) adm.addEventListener('click', () => window.ldOpenAdmin && window.ldOpenAdmin());
+  const usage = $('#pf-usage'); if (usage && window.ldUsageCard) window.ldUsageCard(usage);
   $('#pf-share').addEventListener('click', async () => {
     const url = `${location.origin}${location.pathname}#profile/${p.id}`;
     try { await navigator.clipboard.writeText(url); toast('คัดลอกลิงก์โปรไฟล์แล้ว'); }
