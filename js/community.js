@@ -37,7 +37,7 @@ const timeAgo = iso => {
   return new Date(iso).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
 };
 
-async function resizeImage(file, maxDim = 1600, quality = 0.82) {
+async function resizeImage(file, maxDim = 1600, quality = 0.82, type = 'image/jpeg') {
   let source, width, height;
   try {
     source = await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -57,7 +57,9 @@ async function resizeImage(file, maxDim = 1600, quality = 0.82) {
   const canvas = document.createElement('canvas');
   canvas.width = outW; canvas.height = outH;
   canvas.getContext('2d').drawImage(source, 0, 0, outW, outH);
-  const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', quality));
+  let blob = await new Promise(res => canvas.toBlob(res, type, quality));
+  /* เบราว์เซอร์เก่าบางตัวทำ webp ไม่ได้ (จะได้ png ไฟล์ใหญ่) ถอยกลับไปใช้ jpeg */
+  if (blob && blob.type !== type) blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', quality));
   return blob || file;
 }
 
@@ -93,7 +95,7 @@ window.getCurrentProfile = () => state.profile;
 /* ให้ไฟล์อื่น (เช่น seller-credit.js) เปิด modal login ตัวเดียวกันได้ */
 window.openAuthModal = mode => openAuthModal(mode);
 window.openProfileModal = () => openProfileModal();
-window.resizeImage = (f, d, q) => resizeImage(f, d, q);
+window.resizeImage = (f, d, q, t) => resizeImage(f, d, q, t);
 window.ldToast = msg => toast(msg);
 window.refreshSession = () => refreshSession();
 

@@ -17,7 +17,8 @@ const fmtDate = iso => {
   catch { return ''; }
 };
 
-const CATEGORIES = ['ด้วงกว่าง', 'ด้วงคีม', 'ด้วงดอกไม้', 'หนอน/ไข่', 'อื่นๆ'];
+const CATEGORIES = ['ตัวเต็มวัย', 'ตัวอ่อน', 'อุปกรณ์การเลี้ยง', 'ของสะสม', 'อื่นๆ'];
+const MAX_PHOTOS = 5;
 const SELLER_SELECT = 'seller:profiles!auctions_seller_id_fkey(id, username, display_name, avatar_url, page_name, facebook_url, line_id, twb_code)';
 const LEADER_SELECT = 'leader:profiles!auctions_leader_id_fkey(id, username, display_name, avatar_url, page_name, facebook_url, line_id)';
 
@@ -51,6 +52,36 @@ const beetleSVG = size => `<svg width="${size}" height="${size}" viewBox="0 0 24
 const photoHTML = (a, size = 46) => a.image_url
   ? `<img src="${esc(a.image_url)}" alt="${esc(a.title)}" loading="lazy">`
   : `<span class="au-ph">${beetleSVG(size)}</span>`;
+/* แกลเลอรีหน้ารายละเอียด: โหลดรูปเต็มทีละรูป เฉพาะรูปที่กำลังดู (ประหยัดแบนด์วิดท์) */
+const gallery = { id: null, i: 0 };
+const photosOf = a => (a.image_urls && a.image_urls.length ? a.image_urls : a.image_url ? [a.image_url] : []);
+function galleryHTML(a) {
+  const ph = photosOf(a);
+  if (!ph.length) return photoHTML(a, 96);
+  if (gallery.id !== a.id) { gallery.id = a.id; gallery.i = 0; }
+  const i = Math.min(gallery.i, ph.length - 1);
+  return `<img src="${esc(ph[i])}" alt="${esc(a.title)} รูปที่ ${i + 1}" id="au-gal-img">
+    ${ph.length > 1 ? `
+    <button type="button" class="au-gal-nav prev" data-d="-1" aria-label="รูปก่อนหน้า"><i class="ph ph-caret-left"></i></button>
+    <button type="button" class="au-gal-nav next" data-d="1" aria-label="รูปถัดไป"><i class="ph ph-caret-right"></i></button>
+    <div class="au-gal-dots">${ph.map((_, k) => `<button type="button" class="au-gal-dot${k === i ? ' on' : ''}" data-k="${k}" aria-label="รูปที่ ${k + 1}"></button>`).join('')}</div>
+    <span class="au-gal-count">${i + 1}/${ph.length}</span>` : ''}`;
+}
+function bindGallery(root, a) {
+  const box = root.querySelector('.au-detail-photo');
+  const ph = photosOf(a);
+  if (!box || ph.length < 2) return;
+  const show = k => { gallery.i = (k + ph.length) % ph.length; box.innerHTML = galleryHTML(a); bindGallery(root, a); };
+  box.querySelectorAll('.au-gal-nav').forEach(b => b.addEventListener('click', () => show(gallery.i + +b.dataset.d)));
+  box.querySelectorAll('.au-gal-dot').forEach(b => b.addEventListener('click', () => show(+b.dataset.k)));
+  let x0 = null;
+  box.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+  box.addEventListener('touchend', e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 40) show(gallery.i + (dx < 0 ? 1 : -1));
+  });
+}
 const avatarHTML = p => p && p.avatar_url
   ? `<img src="${esc(p.avatar_url)}" alt="">`
   : `<span>${esc(nameOf(p).slice(0, 1).toUpperCase())}</span>`;
@@ -91,7 +122,7 @@ function filtered() {
 function cardHTML(a) {
   return `
     <a class="au-card" href="#auction/${a.id}">
-      <div class="au-card-photo">${photoHTML(a)}
+      <div class="au-card-photo">${photoHTML(a)}${(a.image_urls || []).length > 1 ? `<span class="au-card-n"><i class="ph ph-images"></i>${a.image_urls.length}</span>` : ""}
         <span class="au-card-time">${isEnded(a) ? 'ปิดแล้ว' : `⏱ <span data-ends="${esc(a.ends_at)}">${leftText(a.ends_at)}</span>`}</span>
       </div>
       <div class="au-card-body">
@@ -224,7 +255,7 @@ function renderDetail(a, bids) {
     <div class="au-topbar"><button type="button" class="mb-back" id="au-back"><i class="ph ph-arrow-left"></i>รายการประมูลทั้งหมด</button>
       <button type="button" class="au-share au-share-btn"><i class="ph ph-share-network"></i>แชร์</button></div>
     <div class="au-detail">
-      <div class="au-detail-photo">${photoHTML(a, 96)}</div>
+      <div class="au-detail-photo">${galleryHTML(a)}</div>
       <div class="au-detail-info">
         <div class="au-badges">${statusBadge(a)}<span class="au-badge au-badge-cat">${esc(a.category)}</span></div>
         <h1 class="au-h1">${esc(a.title)}</h1>
@@ -251,6 +282,7 @@ function renderDetail(a, bids) {
       </section>
     </div>`;
 
+  bindGallery(root, a);
   $('#au-back').addEventListener('click', () => window.go('auction'));
   root.querySelectorAll('.au-share-btn').forEach(b => b.addEventListener('click', () => shareAuction(a)));
   const cancel = $('#au-cancel');
@@ -349,15 +381,16 @@ function openCreate() {
   const p = me();
   if (!p) { window.openAuthModal('login'); return; }
   if (!p.twb_code) { needTwbModal(); return; }
-  let file = null;
+  let files = [];
   $('#modal-slot').innerHTML = `
   <div class="modal-overlay" id="au-ov"><div class="modal" style="max-width:480px">
     <button type="button" class="close" id="au-x">&times;</button>
     <h3>ลงประมูลใหม่</h3>
     <p class="sub">ในนามรหัส ${esc(p.twb_code)} · ลงแล้วแก้ราคา/เวลาไม่ได้ ยกเลิกได้เฉพาะตอนที่ยังไม่มีคนบิด</p>
     <form id="au-form">
-      <label class="au-upload" id="au-upload"><input type="file" id="au-file" accept="image/*" hidden>
-        <span id="au-up-inner"><i class="ph ph-camera"></i>เพิ่มรูปด้วง</span></label>
+      <input type="file" id="au-file" accept="image/*" multiple hidden>
+      <div class="au-photos" id="au-photos"></div>
+      <p class="au-fine" style="margin:4px 0 0">ลงได้สูงสุด ${MAX_PHOTOS} รูป รูปแรกเป็นรูปปก ระบบย่อรูปให้อัตโนมัติ</p>
       <label for="au-title">ชื่อรายการ *</label><input id="au-title" required minlength="3" maxlength="80" placeholder="เช่น เฮอร์คิวลิส ตัวผู้ 150 mm">
       <label for="au-cat">หมวด</label>
       <select id="au-cat">${CATEGORIES.map(c => `<option>${c}</option>`).join('')}</select>
@@ -377,9 +410,25 @@ function openCreate() {
   </div></div>`;
   $('#au-x').addEventListener('click', closeModal);
   $('#au-ov').addEventListener('click', e => { if (e.target.id === 'au-ov') closeModal(); });
+  const drawPhotos = () => {
+    const box = $('#au-photos');
+    box.innerHTML = files.map((f, i) => `
+      <div class="au-photo"><img src="${f.url}" alt="รูปที่ ${i + 1}">${i === 0 ? '<span class="au-photo-cover">ปก</span>' : ''}
+        <button type="button" class="au-photo-x" data-i="${i}" aria-label="ลบรูปที่ ${i + 1}">&times;</button></div>`).join('')
+      + (files.length < MAX_PHOTOS ? `<label class="au-photo au-photo-add" for="au-file"><i class="ph ph-camera"></i><span>${files.length ? 'เพิ่มรูป' : 'เพิ่มรูป (สูงสุด 5)'}</span></label>` : '');
+    box.querySelectorAll('.au-photo-x').forEach(b => b.addEventListener('click', () => {
+      URL.revokeObjectURL(files[+b.dataset.i].url);
+      files.splice(+b.dataset.i, 1); drawPhotos();
+    }));
+  };
+  drawPhotos();
   $('#au-file').addEventListener('change', () => {
-    file = $('#au-file').files[0] || null;
-    if (file) $('#au-up-inner').innerHTML = `<img src="${URL.createObjectURL(file)}" alt="">`;
+    const picked = [...$('#au-file').files].filter(f => f.type.startsWith('image/'));
+    const room = MAX_PHOTOS - files.length;
+    if (picked.length > room) toast(`ลงได้สูงสุด ${MAX_PHOTOS} รูป เลือกไว้ ${room} รูปแรก`);
+    picked.slice(0, room).forEach(f => files.push({ file: f, url: URL.createObjectURL(f) }));
+    $('#au-file').value = '';
+    drawPhotos();
   });
   $('#au-form').addEventListener('submit', async e => {
     e.preventDefault();
@@ -391,19 +440,31 @@ function openCreate() {
     }
     btn.disabled = true;
     try {
-      let imageUrl = null;
-      if (file) {
-        const blob = await window.resizeImage(file, 1200, 0.8); /* ไฟล์เล็กลง ประหยัดโควตาแบนด์วิดท์ฟรีของ Supabase */
-        const path = `${p.id}/${Date.now()}.jpg`;
-        const { error: upErr } = await sb.storage.from('auction-images').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
-        if (upErr) throw new Error('อัปโหลดรูปไม่สำเร็จ: ' + upErr.message);
-        imageUrl = sb.storage.from('auction-images').getPublicUrl(path).data.publicUrl;
+      /* ประหยัดโควตา Supabase: รูปเต็มย่อเหลือด้านยาว 1280px (webp)
+         หน้ารวมใช้รูปปกขนาดเล็ก 640px แยกต่างหาก รูปเต็มโหลดเฉพาะตอนเปิดดูรายละเอียด */
+      let imageUrl = null, imageUrls = [];
+      if (files.length) {
+        btn.textContent = 'กำลังอัปโหลดรูป...';
+        const stamp = Date.now();
+        const up = async (blob, name) => {
+          const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
+          const path = `${p.id}/${stamp}-${name}.${ext}`;
+          const { error: upErr } = await sb.storage.from('auction-images').upload(path, blob, { contentType: blob.type || 'image/jpeg', cacheControl: '31536000' });
+          if (upErr) throw new Error('อัปโหลดรูปไม่สำเร็จ: ' + upErr.message);
+          return sb.storage.from('auction-images').getPublicUrl(path).data.publicUrl;
+        };
+        const [thumb, ...full] = await Promise.all([
+          window.resizeImage(files[0].file, 640, 0.72, 'image/webp').then(b => up(b, 'cover')),
+          ...files.map((f, i) => window.resizeImage(f.file, 1280, 0.78, 'image/webp').then(b => up(b, i + 1))),
+        ]);
+        imageUrl = thumb; imageUrls = full;
       }
       const { data: id, error } = await sb.rpc('create_auction', {
         p_title: $('#au-title').value.trim(),
         p_category: $('#au-cat').value,
         p_description: $('#au-desc').value.trim(),
         p_image_url: imageUrl,
+        p_image_urls: imageUrls,
         p_start_price: parseInt($('#au-start').value, 10),
         p_min_increment: parseInt($('#au-inc').value, 10),
         p_max_raise: parseInt($('#au-max').value, 10),
@@ -417,6 +478,7 @@ function openCreate() {
     } catch (err) {
       errEl.textContent = err.message || 'ลงประมูลไม่สำเร็จ';
       btn.disabled = false;
+      btn.textContent = 'ลงประมูล';
     }
   });
 }
