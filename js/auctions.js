@@ -101,11 +101,62 @@ async function loadAuctions() {
   const { data, error } = await sb.from('auctions')
     .select(`*, ${SELLER_SELECT}`)
     .eq('cancelled', false)
-    .order('ends_at', { ascending: true })
+    .order('ends_at', { ascending: false }) /* ดึงรายการที่ยังเปิดและเพิ่งปิดก่อน (ถ้ามีเกิน 300 รายการ อันเก่ามากจะไม่ถูกดึง) */
     .limit(300);
   if (error) throw error;
-  list.items = data || [];
+  list.items = (data || []).reverse();
   list.loaded = true;
+  await loadNotes();
+}
+
+/* ================= แจ้งเตือนในเว็บ: ชนะประมูล / ขายได้ / โดนบิดแซง ================= */
+/* คำนวณจากรายการที่โหลดมาแล้ว ไม่ต้องมีตารางเพิ่ม · กดปิดแล้วจำไว้ในเครื่อง (ถ้ามีคนบิดแซงรอบใหม่จะเตือนอีก) */
+const NOTE_KEY = 'ld-seen-notes';
+const notes = { items: [] };
+const seenNotes = () => { try { return JSON.parse(localStorage.getItem(NOTE_KEY) || '[]'); } catch { return []; } };
+const markSeen = keys => {
+  const all = [...new Set([...seenNotes(), ...keys])].slice(-300);
+  try { localStorage.setItem(NOTE_KEY, JSON.stringify(all)); } catch {}
+};
+async function loadNotes() {
+  const p = me();
+  notes.items = [];
+  if (!p) return;
+  const { data: bids } = await sb.from('auction_bids').select('auction_id').eq('bidder_id', p.id).order('created_at', { ascending: false }).limit(300);
+  const mine = new Set((bids || []).map(b => b.auction_id));
+  const recent = Date.now() - 14 * 24 * 3600 * 1000;
+  const seen = new Set(seenNotes());
+  for (const a of list.items) {
+    const ended = isEnded(a);
+    let n = null;
+    if (ended && a.bid_count && a.leader_id === p.id && new Date(a.ends_at) > recent)
+      n = { type: 'won', icon: 'ph-trophy', text: `คุณชนะประมูล "${a.title}" ที่ ${baht(a.current_price)} กดเพื่อติดต่อผู้ขาย` };
+    else if (ended && a.bid_count && a.seller_id === p.id && new Date(a.ends_at) > recent)
+      n = { type: 'sold', icon: 'ph-hand-coins', text: `"${a.title}" ปิดประมูลแล้วที่ ${baht(a.current_price)} กดเพื่อติดต่อผู้ชนะ` };
+    else if (!ended && mine.has(a.id) && a.leader_id !== p.id && a.seller_id !== p.id)
+      n = { type: 'outbid', icon: 'ph-arrow-fat-up', text: `มีคนบิดแซงคุณใน "${a.title}" ราคาตอนนี้ ${baht(a.current_price)}` };
+    if (!n) continue;
+    n.key = `${n.type}:${a.id}:${a.current_price}`;
+    n.id = a.id;
+    if (!seen.has(n.key)) notes.items.push(n);
+  }
+}
+function notesHTML() {
+  if (!notes.items.length) return '';
+  return `<section class="au-notes" aria-label="แจ้งเตือน">
+    <div class="au-notes-head"><b><i class="ph-fill ph-bell-ringing"></i> แจ้งเตือน (${notes.items.length})</b>
+      <button type="button" class="mb-link" id="au-notes-clear">ปิดทั้งหมด</button></div>
+    ${notes.items.map(n => `<div class="au-note-row au-note-${n.type}">
+      <a href="#auction/${esc(n.id)}" data-key="${esc(n.key)}"><i class="ph-fill ${n.icon}"></i><span>${esc(n.text)}</span></a>
+      <button type="button" class="au-note-x" data-key="${esc(n.key)}" aria-label="ปิดแจ้งเตือนนี้">&times;</button></div>`).join('')}
+  </section>`;
+}
+function bindNotes(root) {
+  const drop = keys => { markSeen(keys); notes.items = notes.items.filter(n => !keys.includes(n.key)); };
+  root.querySelectorAll('.au-note-row a').forEach(a => a.addEventListener('click', () => drop([a.dataset.key])));
+  root.querySelectorAll('.au-note-x').forEach(b => b.addEventListener('click', () => { drop([b.dataset.key]); renderList(); }));
+  const c = root.querySelector('#au-notes-clear');
+  if (c) c.addEventListener('click', () => { drop(notes.items.map(n => n.key)); renderList(); });
 }
 
 function filtered() {
@@ -145,6 +196,7 @@ function renderList() {
       <div><div class="au-eyebrow">Live Auctions</div><h1 class="au-h1">ประมูลด้วง</h1></div>
       <button type="button" class="btn au-gold" id="au-new"><i class="ph ph-plus"></i>ลงประมูล</button>
     </div>
+    ${notesHTML()}
     ${window.ldNotice ? window.ldNotice.banner() : ''}
     ${featured && list.filter === 'live' ? featuredHTML(featured) : ''}
     <div class="au-chips" role="group" aria-label="กรองรายการประมูล">
@@ -155,6 +207,7 @@ function renderList() {
         <p>${list.items.length ? 'ยังไม่มีรายการในหมวดนี้' : 'ยังไม่มีรายการประมูล'}</p>
         ${p && p.twb_code ? '<button type="button" class="btn primary" id="au-new-2">ลงประมูลรายการแรก</button>' : ''}
       </div>`}`;
+  bindNotes(root);
   root.querySelectorAll('.au-chip').forEach(b => b.addEventListener('click', () => { list.filter = b.dataset.f; renderList(); }));
   $('#au-new').addEventListener('click', openCreate);
   const n2 = $('#au-new-2'); if (n2) n2.addEventListener('click', openCreate);
@@ -235,7 +288,8 @@ function renderDetail(a, bids) {
   } else if (mineSeller) {
     action = `<div class="au-note">นี่คือรายการของคุณ${a.bid_count ? '' : ' · ยังไม่มีคนบิด'}</div>
       <button type="button" class="btn primary au-share-btn" style="justify-content:center"><i class="ph-fill ph-share-network"></i>แชร์ลิงก์ประมูลนี้</button>
-      ${a.bid_count ? '' : '<button type="button" class="btn ghost" id="au-cancel" style="color:#d13a4a">ยกเลิกรายการนี้</button>'}`;
+      ${a.bid_count ? '' : `<button type="button" class="btn ghost" id="au-edit" style="justify-content:center"><i class="ph ph-pencil-simple"></i>แก้ไขรายละเอียด</button>
+      <button type="button" class="btn ghost" id="au-cancel" style="color:#d13a4a">ยกเลิกรายการนี้</button>`}`;
   } else if (mineLeader) {
     action = `<div class="au-lead"><i class="ph-fill ph-crown"></i>คุณเป็นผู้นำอยู่ที่ ${baht(a.current_price)}</div>`;
   } else {
@@ -285,6 +339,8 @@ function renderDetail(a, bids) {
   bindGallery(root, a);
   $('#au-back').addEventListener('click', () => window.go('auction'));
   root.querySelectorAll('.au-share-btn').forEach(b => b.addEventListener('click', () => shareAuction(a)));
+  const edit = $('#au-edit');
+  if (edit) edit.addEventListener('click', () => openEdit(a));
   const cancel = $('#au-cancel');
   if (cancel) cancel.addEventListener('click', async () => {
     if (!window.confirm('ยกเลิกรายการประมูลนี้?')) return;
@@ -403,7 +459,13 @@ function openCreate() {
       <p class="au-fine" style="margin:4px 0 0">กันคนบิดกระโดดทีเดียวสูงเกินไป แต่ละครั้งบิดขึ้นได้ไม่เกินจำนวนนี้ (ต้องไม่น้อยกว่าขั้นบิด)</p>
       <label for="au-dur">ระยะเวลาประมูล</label>
       <select id="au-dur">${[[1, '1 ชั่วโมง'], [3, '3 ชั่วโมง'], [12, '12 ชั่วโมง'], ...[1, 2, 3, 4, 5, 6, 7].map(d => [d * 24, `${d} วัน`])]
-        .map(([h, l]) => `<option value="${h}"${h === 72 ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        .map(([h, l]) => `<option value="${h}"${h === 72 ? ' selected' : ''}>${l}</option>`).join('')}
+        <option value="custom">กำหนดวันเวลาปิดเอง...</option></select>
+      <div id="au-ends-wrap" hidden>
+        <label for="au-ends">วันเวลาปิดประมูล</label>
+        <input id="au-ends" type="datetime-local">
+        <p class="au-fine" style="margin:4px 0 0">เลือกได้ตั้งแต่ 1 ชั่วโมง ถึง 7 วันจากตอนนี้ (เวลาประเทศไทย)</p>
+      </div>
       <div class="err" id="au-err"></div>
       <div class="modal-actions"><button type="submit" class="btn primary" id="au-submit" style="flex:1">ลงประมูล</button></div>
     </form>
@@ -422,6 +484,20 @@ function openCreate() {
     }));
   };
   drawPhotos();
+  /* เวลาปิดแบบกำหนดเอง: datetime-local ใช้เวลาท้องถิ่นของเครื่อง */
+  const localVal = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  $('#au-dur').addEventListener('change', () => {
+    const custom = $('#au-dur').value === 'custom';
+    $('#au-ends-wrap').hidden = !custom;
+    const inp = $('#au-ends');
+    inp.required = custom;
+    if (custom) {
+      const now = Date.now();
+      inp.min = localVal(new Date(now + 3600e3));
+      inp.max = localVal(new Date(now + 7 * 86400e3));
+      if (!inp.value) { const d = new Date(now + 86400e3); d.setMinutes(0, 0, 0); inp.value = localVal(d); }
+    }
+  });
   $('#au-file').addEventListener('change', () => {
     const picked = [...$('#au-file').files].filter(f => f.type.startsWith('image/'));
     const room = MAX_PHOTOS - files.length;
@@ -437,6 +513,14 @@ function openCreate() {
     errEl.textContent = '';
     if (parseInt($('#au-max').value, 10) < parseInt($('#au-inc').value, 10)) {
       errEl.textContent = 'บิดสูงสุดต่อครั้งต้องไม่น้อยกว่าขั้นบิดขั้นต่ำ'; return;
+    }
+    let endsAt = null;
+    if ($('#au-dur').value === 'custom') {
+      const t = new Date($('#au-ends').value).getTime();
+      if (!t || t < Date.now() + 3600e3 - 60e3 || t > Date.now() + 7 * 86400e3 + 60e3) {
+        errEl.textContent = 'เวลาปิดต้องอยู่ระหว่าง 1 ชั่วโมง ถึง 7 วันจากตอนนี้'; return;
+      }
+      endsAt = new Date(t).toISOString();
     }
     btn.disabled = true;
     try {
@@ -468,7 +552,8 @@ function openCreate() {
         p_start_price: parseInt($('#au-start').value, 10),
         p_min_increment: parseInt($('#au-inc').value, 10),
         p_max_raise: parseInt($('#au-max').value, 10),
-        p_duration_hours: parseInt($('#au-dur').value, 10),
+        p_duration_hours: endsAt ? 24 : parseInt($('#au-dur').value, 10),
+        p_ends_at: endsAt,
       });
       if (error) throw error;
       closeModal();
@@ -480,6 +565,40 @@ function openCreate() {
       btn.disabled = false;
       btn.textContent = 'ลงประมูล';
     }
+  });
+}
+
+/* ผู้ขายแก้ชื่อ หมวด รายละเอียด ได้ก่อนมีบิดแรก (ฐานข้อมูลเช็คซ้ำใน update_auction) */
+function openEdit(a) {
+  $('#modal-slot').innerHTML = `
+  <div class="modal-overlay" id="au-ov"><div class="modal" style="max-width:480px">
+    <button type="button" class="close" id="au-x">&times;</button>
+    <h3>แก้ไขรายละเอียด</h3>
+    <p class="sub">แก้ได้จนกว่าจะมีคนบิดครั้งแรก ราคาและเวลาปิดแก้ไม่ได้</p>
+    <form id="au-edit-form">
+      <label for="ae-title">ชื่อรายการ *</label><input id="ae-title" required minlength="3" maxlength="80" value="${esc(a.title)}">
+      <label for="ae-cat">หมวด</label>
+      <select id="ae-cat">${(CATEGORIES.includes(a.category) ? CATEGORIES : [a.category, ...CATEGORIES])
+        .map(c => `<option${c === a.category ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
+      <label for="ae-desc">รายละเอียด</label><textarea id="ae-desc" maxlength="1000" rows="5">${esc(a.description)}</textarea>
+      <div class="err" id="ae-err"></div>
+      <div class="modal-actions"><button type="submit" class="btn primary" id="ae-submit" style="flex:1">บันทึก</button></div>
+    </form>
+  </div></div>`;
+  $('#au-x').addEventListener('click', closeModal);
+  $('#au-ov').addEventListener('click', e => { if (e.target.id === 'au-ov') closeModal(); });
+  $('#au-edit-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('#ae-submit'); btn.disabled = true; $('#ae-err').textContent = '';
+    const { error } = await sb.rpc('update_auction', {
+      p_auction_id: a.id, p_title: $('#ae-title').value.trim(),
+      p_category: $('#ae-cat').value, p_description: $('#ae-desc').value.trim(),
+    });
+    if (error) { $('#ae-err').textContent = error.message; btn.disabled = false; return; }
+    closeModal();
+    toast('บันทึกแล้ว');
+    list.loaded = false;
+    refreshDetail(a.id);
   });
 }
 
@@ -629,7 +748,7 @@ window.addEventListener('tab-shown', e => {
 window.addEventListener('profile-updated', () => {
   if (current.tab === 'profile' && !current.arg) showProfile(null);
   else if (current.tab === 'auction' && current.arg) refreshDetail(current.arg);
-  else if (current.tab === 'auction' && list.loaded) renderList();
+  else if (current.tab === 'auction' && list.loaded) loadNotes().then(renderList);
 });
 
 })();
