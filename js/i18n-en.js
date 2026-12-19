@@ -360,7 +360,6 @@ window.LD_EN = {
   "รูปประมูลที่ลงใหม่ไฟล์เล็กลงอีกราว {0}% เปิดเร็วขึ้นและประหยัดเน็ต": "New auction photos are about {0}% smaller: faster to open and lighter on data",
   "หน้ารายละเอียดประมูลไม่โหลดรูปซ้ำตอนอัปเดตราคาอัตโนมัติ": "The auction page no longer reloads photos when the price auto-refreshes",
   "รูปที่ลงจาก iPhone และแอป Line/Facebook ไฟล์เล็กลงราวครึ่งหนึ่ง": "Photos uploaded from iPhone and the Line/Facebook apps are about half the size",
-  "หน้าโปรไฟล์แอดมินมีการ์ดหลอดการใช้งานระบบ บอกว่าใช้โควต้าฟรีไปเท่าไหร่ ใกล้เต็มหรือยัง": "Admin profiles now show a system usage card with how much of the free quota is used",
   "การใช้งานระบบ": "System usage",
   "กำลังโหลด...": "Loading...",
   "โหลดตัวเลขการใช้งานไม่สำเร็จ:": "Couldn't load usage:",
@@ -385,8 +384,6 @@ window.LD_EN = {
   "เปิด Supabase": "Open Supabase",
   "Supabase แพ็กฟรีไม่ตัดเงิน แต่ถ้าหลอดไหนเกิน {0}% เว็บอาจถูกหยุดให้บริการ ส่วน Cloudflare ตั้งอีเมลเตือนไว้แล้วถ้ามีค่าใช้จ่าย": "Supabase's free plan never charges, but if any bar passes {0}% the site may be suspended. Cloudflare will email you about any charges.",
   "ตัวเลขไม่ถูกต้อง": "Invalid number",
-  "ย้ายที่เก็บรูปประมูลใหม่ไป Cloudflare รองรับคนเข้าเว็บได้มากขึ้น รูปเปิดเร็วขึ้น": "New auction photos are now stored on Cloudflare: handles more visitors and opens faster",
-  "หน้าเว็บเบาลง รูปด้วงหลักเล็กลงจาก {0} KB เหลือ {1} KB": "Lighter pages: the main beetle image shrank from {0} KB to {1} KB",
   "เว็บมีภาษาอังกฤษแล้ว กดปุ่ม EN มุมขวาบนเพื่อสลับภาษา": "The website is now available in English. Press EN at the top right to switch.",
 
   /* ---------- ชื่อด้วง (ตัวกรอง/ตัวอย่าง) ---------- */
