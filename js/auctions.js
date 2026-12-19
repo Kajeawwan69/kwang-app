@@ -533,7 +533,7 @@ function openCreate() {
     btn.disabled = true;
     try {
       /* ประหยัดโควตา Supabase: รูปเต็มย่อเหลือด้านยาว 1080px (webp)
-         หน้ารวมใช้รูปปกขนาดเล็ก 640px แยกต่างหาก รูปเต็มโหลดเฉพาะตอนเปิดดูรายละเอียด */
+         หน้ารวมใช้รูปปกขนาดเล็ก 520px แยกต่างหาก รูปเต็มโหลดเฉพาะตอนเปิดดูรายละเอียด */
       let imageUrl = null, imageUrls = [];
       if (files.length) {
         btn.textContent = 'กำลังอัปโหลดรูป...';
@@ -546,7 +546,7 @@ function openCreate() {
           return sb.storage.from('auction-images').getPublicUrl(path).data.publicUrl;
         };
         const [thumb, ...full] = await Promise.all([
-          window.resizeImage(files[0].file, 640, 0.7, 'image/webp').then(b => up(b, 'cover')),
+          window.resizeImage(files[0].file, 520, 0.7, 'image/webp').then(b => up(b, 'cover')),
           ...files.map((f, i) => window.resizeImage(f.file, 1080, 0.76, 'image/webp').then(b => up(b, i + 1))),
         ]);
         imageUrl = thumb; imageUrls = full;

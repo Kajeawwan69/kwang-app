@@ -359,6 +359,7 @@ window.LD_EN = {
   "ปุ่มออกจากระบบและแผงควบคุมผู้ดูแลอยู่ในหน้าโปรไฟล์ของคุณแล้ว หาง่ายขึ้น": "Sign out and the admin panel are now on your profile page, easier to find",
   "รูปประมูลที่ลงใหม่ไฟล์เล็กลงอีกราว {0}% เปิดเร็วขึ้นและประหยัดเน็ต": "New auction photos are about {0}% smaller: faster to open and lighter on data",
   "หน้ารายละเอียดประมูลไม่โหลดรูปซ้ำตอนอัปเดตราคาอัตโนมัติ": "The auction page no longer reloads photos when the price auto-refreshes",
+  "รูปที่ลงจาก iPhone และแอป Line/Facebook ไฟล์เล็กลงราวครึ่งหนึ่ง": "Photos uploaded from iPhone and the Line/Facebook apps are about half the size",
   "เว็บมีภาษาอังกฤษแล้ว กดปุ่ม EN มุมขวาบนเพื่อสลับภาษา": "The website is now available in English. Press EN at the top right to switch.",
 
   /* ---------- ชื่อด้วง (ตัวกรอง/ตัวอย่าง) ---------- */

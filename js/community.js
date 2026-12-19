@@ -58,8 +58,9 @@ async function resizeImage(file, maxDim = 1600, quality = 0.82, type = 'image/jp
   canvas.width = outW; canvas.height = outH;
   canvas.getContext('2d').drawImage(source, 0, 0, outW, outH);
   let blob = await new Promise(res => canvas.toBlob(res, type, quality));
-  /* เบราว์เซอร์เก่าบางตัวทำ webp ไม่ได้ (จะได้ png ไฟล์ใหญ่) ถอยกลับไปใช้ jpeg */
-  if (blob && blob.type !== type) blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', quality));
+  /* iPhone / แอป Line / Facebook ทำ webp ไม่ได้ ถอยกลับไปใช้ jpeg
+     jpeg ไฟล์ใหญ่กว่า webp ที่คุณภาพเท่ากันมาก จึงลดคุณภาพลงอีกนิดให้ขนาดใกล้เคียงกัน */
+  if (blob && blob.type !== type) blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', Math.max(0.6, quality - 0.12)));
   return blob || file;
 }
 
