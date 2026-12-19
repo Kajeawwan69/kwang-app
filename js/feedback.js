@@ -31,6 +31,19 @@ function rowHTML(f, staff) {
     </div>`;
 }
 
+/* สรุปการอัปเดตแต่ละเวอร์ชัน: เวอร์ชันล่าสุดเปิดไว้ อันเก่ากดดูได้ */
+function changelogHTML() {
+  const log = window.LD_CHANGELOG || [];
+  if (!log.length) return '';
+  const block = (c, open) => `
+    <details class="cl-ver"${open ? ' open' : ''}>
+      <summary><b>เวอร์ชัน ${esc(c.v)}</b><span>${esc(c.date)}</span>${open ? '<em>ล่าสุด</em>' : ''}</summary>
+      <ul>${c.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+    </details>`;
+  return `<h2 class="fb-h2"><i class="ph-fill ph-sparkle"></i> อัปเดตเว็บ</h2>
+    <div class="cl-list">${log.map((c, i) => block(c, i === 0)).join('')}</div>`;
+}
+
 async function render() {
   const root = $('#feedback-root');
   const p = window.getCurrentProfile && window.getCurrentProfile();
@@ -39,7 +52,7 @@ async function render() {
   if (!p) {
     root.innerHTML = head + `<div class="mb-empty"><i class="ph-fill ph-chat-centered-text"></i>
       <p>อยากให้เว็บมีอะไรเพิ่ม เจอปัญหา หรือเจอคนน่าสงสัย บอกแอดมินได้ที่นี่ครับ<br>เข้าสู่ระบบก่อนส่ง เพื่อให้แอดมินติดต่อกลับได้</p>
-      <button type="button" class="btn primary" id="fb-login">เข้าสู่ระบบด้วย Gmail</button></div>`;
+      <button type="button" class="btn primary" id="fb-login">เข้าสู่ระบบด้วย Gmail</button></div>` + changelogHTML();
     $('#fb-login').addEventListener('click', () => window.openAuthModal('login'));
     return;
   }
@@ -53,7 +66,8 @@ async function render() {
       <div class="fb-foot"><span id="fb-count">0/1000</span><button type="submit" class="btn primary" id="fb-send">ส่งถึงแอดมิน</button></div>
     </form>
     <h2 class="fb-h2">${staff ? 'กล่องข้อความทั้งหมด (แอดมิน)' : 'ข้อความที่คุณเคยส่ง'}</h2>
-    <div id="fb-list"><div class="skel skel-row"></div></div>`;
+    <div id="fb-list"><div class="skel skel-row"></div></div>
+    ${changelogHTML()}`;
 
   const msg = $('#fb-msg');
   msg.addEventListener('input', () => { $('#fb-count').textContent = `${msg.value.length}/1000`; });
