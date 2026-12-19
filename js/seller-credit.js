@@ -263,6 +263,8 @@ async function renderList(root) {
     <input type="search" class="stats-search" id="sc-search" placeholder="ค้นหาด้วยรหัส TWB เช่น TWB117 หรือชื่อ / เฟซบุ๊ก">
     <div id="sc-list-body"></div>`;
 
+  /* ช่องค้นหาต้องตรงกับผลที่แสดง (กลับจากหน้ารายละเอียดยังเห็นคำค้นเดิม ลบคำค้นแล้วกลับไปหน้าภาพรวม) */
+  $('#sc-search').value = state.query;
   draw();
   $('#sc-search').addEventListener('input', e => { state.query = e.target.value; draw(); });
 
@@ -391,6 +393,7 @@ function renderForm(slot, seller, profile, myReview, masked = false) {
 
 async function go() {
   const root = $('#credit-root');
+  state.query = ''; /* เปิดแท็บใหม่ทุกครั้งเริ่มจากหน้าภาพรวม */
   if (root) await renderList(root);
 }
 
