@@ -357,6 +357,8 @@ window.LD_EN = {
   "เปิดตัวเว็บใหม่ {0} ฟีเจอร์หลัก: ประมูลด้วง, โปรไฟล์สมาชิก, รหัสซื้อขาย (TWB)": "New website launched with {0} main features: beetle auctions, member profiles and TWB seller codes",
   "เข้าสู่ระบบด้วย Gmail กดครั้งเดียว": "One-tap sign-in with Gmail",
   "ปุ่มออกจากระบบและแผงควบคุมผู้ดูแลอยู่ในหน้าโปรไฟล์ของคุณแล้ว หาง่ายขึ้น": "Sign out and the admin panel are now on your profile page, easier to find",
+  "รูปประมูลที่ลงใหม่ไฟล์เล็กลงอีกราว {0}% เปิดเร็วขึ้นและประหยัดเน็ต": "New auction photos are about {0}% smaller: faster to open and lighter on data",
+  "หน้ารายละเอียดประมูลไม่โหลดรูปซ้ำตอนอัปเดตราคาอัตโนมัติ": "The auction page no longer reloads photos when the price auto-refreshes",
   "เว็บมีภาษาอังกฤษแล้ว กดปุ่ม EN มุมขวาบนเพื่อสลับภาษา": "The website is now available in English. Press EN at the top right to switch.",
 
   /* ---------- ชื่อด้วง (ตัวกรอง/ตัวอย่าง) ---------- */

@@ -382,7 +382,15 @@ async function refreshDetail(id) {
     const { a, bids } = await fetchDetail(id);
     if (!a) { $('#auction-root').innerHTML = '<div class="empty">ไม่พบรายการประมูลนี้</div>'; stopDetail(); return; }
     const typing = document.activeElement && document.activeElement.id === 'au-amount';
-    if (!typing) renderDetail(a, bids);
+    if (!typing) {
+      /* อัปเดตราคาทุก 10 วิ แต่เก็บกรอบรูปเดิมไว้ ไม่โหลดรูปซ้ำ */
+      const sig = a.id + '|' + JSON.stringify(photosOf(a));
+      const oldBox = document.querySelector('.au-detail-photo');
+      renderDetail(a, bids);
+      const box = document.querySelector('.au-detail-photo');
+      if (oldBox && box && oldBox.dataset.sig === sig) box.replaceWith(oldBox);
+      else if (box) box.dataset.sig = sig;
+    }
     if (isEnded(a)) stopDetail();
   } catch (err) {
     $('#auction-root').innerHTML = `<div class="empty">โหลดไม่สำเร็จ: ${esc(err.message)}</div>`;
@@ -524,7 +532,7 @@ function openCreate() {
     }
     btn.disabled = true;
     try {
-      /* ประหยัดโควตา Supabase: รูปเต็มย่อเหลือด้านยาว 1280px (webp)
+      /* ประหยัดโควตา Supabase: รูปเต็มย่อเหลือด้านยาว 1080px (webp)
          หน้ารวมใช้รูปปกขนาดเล็ก 640px แยกต่างหาก รูปเต็มโหลดเฉพาะตอนเปิดดูรายละเอียด */
       let imageUrl = null, imageUrls = [];
       if (files.length) {
@@ -538,8 +546,8 @@ function openCreate() {
           return sb.storage.from('auction-images').getPublicUrl(path).data.publicUrl;
         };
         const [thumb, ...full] = await Promise.all([
-          window.resizeImage(files[0].file, 640, 0.72, 'image/webp').then(b => up(b, 'cover')),
-          ...files.map((f, i) => window.resizeImage(f.file, 1280, 0.78, 'image/webp').then(b => up(b, i + 1))),
+          window.resizeImage(files[0].file, 640, 0.7, 'image/webp').then(b => up(b, 'cover')),
+          ...files.map((f, i) => window.resizeImage(f.file, 1080, 0.76, 'image/webp').then(b => up(b, i + 1))),
         ]);
         imageUrl = thumb; imageUrls = full;
       }
