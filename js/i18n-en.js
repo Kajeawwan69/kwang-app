@@ -510,4 +510,8 @@ window.LD_EN = {
   "หัวข้อสั้นไป (อย่างน้อย {0} ตัวอักษร)": "Title too short (at least {0} characters)",
   "พิมพ์ข้อความก่อนส่งครับ": "Type a message first",
   "เมนูใหม่ {0} แบ่งเป็นห้องด้วงกว่าง ห้องด้วงคีม และห้องด้วงดอกไม้ ไว้แชร์ประสบการณ์ เทคนิคการเลี้ยง และถามปัญหา แนบรูปได้": "New {0} menu with Rhino, Stag and Flower Beetle rooms for sharing experiences, keeping tips and questions, with photos",
+  "ดูรูป": "Photo viewer",
+  "ดูรูปที่ {0}": "View photo {0}",
+  "ดูรูปประกอบคำตอบ": "View reply photo",
+  "กดดูรูปในกระทู้ ขึ้นเป็นหน้าต่างดูรูป ปัดซ้ายขวาดูรูปถัดไปได้ และมีปุ่มปิด ไม่ค้างอีกแล้ว": "Forum photos now open in a viewer: swipe left/right between photos and close with the X button",
 };

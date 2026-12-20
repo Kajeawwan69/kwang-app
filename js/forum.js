@@ -260,7 +260,7 @@ function replyHTML(r, i) {
         <div class="fr-reply-head">${whoHTML(r.author)}<small>#${i + 1} · <span>${esc(timeAgo(r.created_at))}</span></small>
           ${canDel ? `<button type="button" class="fr-icon-btn fr-del-reply" data-id="${esc(r.id)}" aria-label="ลบข้อความนี้"><i class="ph ph-trash"></i></button>` : ''}</div>
         <div class="fr-text">${bodyHTML(r.body)}</div>
-        ${img ? `<a class="fr-img fr-img-sm" href="${esc(img)}" target="_blank" rel="noopener"><img src="${esc(img)}" alt="รูปประกอบคำตอบ" loading="lazy"></a>` : ''}
+        ${img ? `<button type="button" class="fr-img fr-img-sm" data-lb="r" data-i="${i}" aria-label="ดูรูปประกอบคำตอบ"><img src="${esc(img)}" alt="รูปประกอบคำตอบ" loading="lazy"></button>` : ''}
       </div>
     </div>`;
 }
@@ -286,7 +286,7 @@ function renderThread() {
       <div class="fr-author">${avatarHTML(t.author, 40)}<div>${whoHTML(t.author)}
         <small>${esc(timeAgo(t.created_at))}${t.edited_at ? ' · แก้ไขแล้ว' : ''}</small></div></div>
       <div class="fr-text fr-body">${bodyHTML(t.body)}</div>
-      ${imgs.length ? `<div class="fr-imgs">${imgs.map((u, i) => `<a class="fr-img" href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="รูปที่ ${i + 1}" loading="lazy"></a>`).join('')}</div>` : ''}
+      ${imgs.length ? `<div class="fr-imgs">${imgs.map((u, i) => `<button type="button" class="fr-img" data-lb="t" data-i="${i}" aria-label="ดูรูปที่ ${i + 1}"><img src="${esc(u)}" alt="รูปที่ ${i + 1}" loading="lazy"></button>`).join('')}</div>` : ''}
       <div class="fr-actions">
         <button type="button" class="btn ghost" id="fr-share"><i class="ph ph-share-network"></i>แชร์</button>
         ${t.kind === 'question' && (mine || staff) ? `<button type="button" class="btn ghost" id="fr-solved"><i class="ph ph-check-circle"></i>${t.solved ? 'ยังไม่ได้แก้' : 'แก้ปัญหาได้แล้ว'}</button>` : ''}
@@ -332,6 +332,12 @@ function bindThread() {
   const t = view.thread;
   const on = (sel, fn) => { const el = $(sel); if (el) el.addEventListener('click', fn); };
   on('#fr-login', () => window.openAuthModal('login'));
+  /* กดรูป: เปิด popup ดูรูป (รูปในกระทู้เลื่อนดูต่อกันได้) */
+  const threadImgs = (t.image_urls || []).filter(u => IMG_OK.test(u));
+  document.querySelectorAll('#forum-root .fr-img[data-lb]').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.lb === 't') openLightbox(threadImgs, +b.dataset.i);
+    else { const r = view.replies[+b.dataset.i]; if (r && IMG_OK.test(r.image_url || '')) openLightbox([r.image_url], 0); }
+  }));
   on('#fr-share', async () => {
     const url = `${location.origin}${location.pathname}#forum/${t.id}`;
     try {
@@ -403,6 +409,67 @@ function bindThread() {
       btn.disabled = false; btn.textContent = 'ส่งคำตอบ';
     }
   });
+}
+
+/* ---------- popup ดูรูป: ปัดซ้าย/ขวา ลูกศร ปุ่มปิด กดพื้นหลังหรือ Esc เพื่อปิด ---------- */
+
+let lbClose = null;
+function openLightbox(urls, start) {
+  if (!urls.length) return;
+  if (lbClose) lbClose();
+  let i = Math.max(0, Math.min(start, urls.length - 1));
+  const many = urls.length > 1;
+  const box = document.createElement('div');
+  box.className = 'fr-lb';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-label', 'ดูรูป');
+  box.innerHTML = `
+    <button type="button" class="fr-lb-x" aria-label="ปิด"><i class="ph ph-x"></i></button>
+    ${many ? '<span class="fr-lb-n"></span>' : ''}
+    <img class="fr-lb-img" alt="">
+    ${many ? `<button type="button" class="fr-lb-nav prev" aria-label="รูปก่อนหน้า"><i class="ph ph-caret-left"></i></button>
+      <button type="button" class="fr-lb-nav next" aria-label="รูปถัดไป"><i class="ph ph-caret-right"></i></button>` : ''}`;
+  document.body.appendChild(box);
+  const img = box.querySelector('.fr-lb-img');
+  const show = k => {
+    i = (k + urls.length) % urls.length;
+    img.src = urls[i];
+    img.alt = `รูปที่ ${i + 1}`;
+    const n = box.querySelector('.fr-lb-n'); if (n) n.textContent = `${i + 1}/${urls.length}`;
+  };
+  const prevOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+  const onKey = e => {
+    if (e.key === 'Escape') close();
+    else if (many && e.key === 'ArrowLeft') show(i - 1);
+    else if (many && e.key === 'ArrowRight') show(i + 1);
+  };
+  const close = () => {
+    box.remove();
+    document.body.style.overflow = prevOverflow;
+    document.removeEventListener('keydown', onKey);
+    window.removeEventListener('hashchange', close);
+    lbClose = null;
+  };
+  lbClose = close;
+  document.addEventListener('keydown', onKey);
+  window.addEventListener('hashchange', close);
+  box.querySelector('.fr-lb-x').addEventListener('click', close);
+  box.addEventListener('click', e => { if (e.target === box) close(); });
+  if (many) {
+    box.querySelector('.fr-lb-nav.prev').addEventListener('click', () => show(i - 1));
+    box.querySelector('.fr-lb-nav.next').addEventListener('click', () => show(i + 1));
+    let x0 = null, y0 = null;
+    box.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    box.addEventListener('touchend', e => {
+      if (x0 === null) return;
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) show(i + (dx < 0 ? 1 : -1));
+    });
+  }
+  show(i);
+  box.querySelector('.fr-lb-x').focus();
 }
 
 /* ---------- อัปโหลดรูป -> R2 ---------- */
