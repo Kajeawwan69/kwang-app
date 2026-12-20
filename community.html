@@ -974,7 +974,7 @@ a.fr-who:hover{text-decoration:underline}
 .fr-text{font-size:15.5px;line-height:1.7;overflow-wrap:anywhere}
 .fr-text a{color:var(--leaf);text-decoration:underline}
 .fr-imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-top:14px}
-.fr-img{display:block;border-radius:14px;overflow:hidden;background:var(--surface-2);aspect-ratio:4/3}
+.fr-img{display:block;width:100%;padding:0;border:none;cursor:zoom-in;border-radius:14px;overflow:hidden;background:var(--surface-2);aspect-ratio:4/3}
 .fr-img img{width:100%;height:100%;object-fit:cover;display:block}
 .fr-img-sm{max-width:220px;margin-top:8px}
 .fr-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--card-border)}
@@ -993,6 +993,14 @@ a.fr-who:hover{text-decoration:underline}
 .fr-reply-foot{display:flex;justify-content:space-between;gap:8px}
 .fr-reply-foot label.btn{cursor:pointer}
 .fr-count{text-align:right;font-size:12px;color:var(--text-3);margin-top:2px}
+.fr-lb{position:fixed;inset:0;z-index:200;background:rgba(8,12,9,.94);display:flex;align-items:center;justify-content:center;padding:56px 12px calc(24px + env(safe-area-inset-bottom));touch-action:pan-y}
+.fr-lb-img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;user-select:none;-webkit-user-drag:none}
+.fr-lb-x{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;width:44px;height:44px;border-radius:50%;border:none;background:rgba(255,255,255,.16);color:#fff;font-size:22px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.fr-lb-n{position:absolute;top:calc(20px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);color:#fff;font-size:14px;background:rgba(0,0,0,.4);padding:3px 12px;border-radius:100px}
+.fr-lb-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:none;background:rgba(255,255,255,.16);color:#fff;font-size:22px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.fr-lb-nav.prev{left:10px}
+.fr-lb-nav.next{right:10px}
+.fr-lb-x:hover,.fr-lb-nav:hover{background:rgba(255,255,255,.28)}
 @media(max-width:560px){
   .fr-title{font-size:20px}
   .fr-thread{padding:16px}
