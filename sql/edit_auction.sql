@@ -33,7 +33,7 @@ create or replace function public.create_auction(
   p_start_price integer, p_min_increment integer, p_duration_hours integer,
   p_max_raise integer default 100, p_image_urls text[] default null, p_ends_at timestamptz default null)
 returns uuid language plpgsql security definer set search_path = public as $$
-declare me public.profiles; new_id uuid; v_prefix text; u text;
+declare me public.profiles; new_id uuid; v_prefix text; v_prefix_r2 text; u text;
 begin
   select * into me from public.profiles where id = auth.uid();
   if me.id is null then raise exception 'กรุณาเข้าสู่ระบบก่อน'; end if;
@@ -59,9 +59,12 @@ begin
   if p_category not in ('ตัวเต็มวัย', 'ตัวอ่อน', 'อุปกรณ์การเลี้ยง', 'ของสะสม', 'อื่นๆ') then raise exception 'หมวดไม่ถูกต้อง'; end if;
   p_image_urls := coalesce(p_image_urls, '{}');
   if cardinality(p_image_urls) > 5 then raise exception 'ลงรูปได้สูงสุด 5 รูป'; end if;
+  -- รูปอยู่ได้ 2 ที่: Supabase Storage (รูปเดิม) หรือ Cloudflare R2 (img.liangduang.com) และต้องอยู่ในโฟลเดอร์ของคนลงเท่านั้น
   v_prefix := 'https://qkfdrvvlooojupvjjftm.supabase.co/storage/v1/object/public/auction-images/' || me.id::text || '/';
+  v_prefix_r2 := 'https://img.liangduang.com/auction-images/' || me.id::text || '/';
   foreach u in array (p_image_urls || coalesce(nullif(p_image_url, ''), v_prefix || 'x')) loop
-    if u is null or left(u, char_length(v_prefix)) <> v_prefix or u ~ '[?#]|\.\.' then
+    if u is null or u ~ '[?#]|\.\.'
+       or (left(u, char_length(v_prefix)) <> v_prefix and left(u, char_length(v_prefix_r2)) <> v_prefix_r2) then
       raise exception 'ลิงก์รูปไม่ถูกต้อง';
     end if;
   end loop;

@@ -1,5 +1,6 @@
-/* ตัวรับอัปโหลดรูปประมูล -> Cloudflare R2 (Cloudflare Pages Function: POST /api/upload)
-   - เช็คว่าคนอัปโหลดล็อกอินแล้ว (ถาม Supabase ด้วย token ของเขา) และมีรหัส TWB (คนที่ลงประมูลได้เท่านั้น)
+/* ตัวรับอัปโหลดรูป -> Cloudflare R2 (Cloudflare Pages Function: POST /api/upload)
+   - รูปประมูล (ค่าเริ่มต้น): เช็คว่าคนอัปโหลดล็อกอินแล้ว (ถาม Supabase ด้วย token ของเขา) และมีรหัส TWB (คนที่ลงประมูลได้เท่านั้น)
+   - รูปโปรไฟล์ (header X-Kind: avatar): สมาชิกที่ล็อกอินทุกคน เก็บไว้แค่ 2 รูปล่าสุดต่อคน
    - รับเฉพาะรูป webp / jpeg ไม่เกิน 1.5 MB (หน้าเว็บย่อรูปก่อนส่งอยู่แล้ว ปกติไม่ถึง 300 KB)
    - เก็บที่ R2 bucket ที่ผูกไว้ชื่อ IMAGES แล้วส่งลิงก์ https://img.liangduang.com/... กลับไป
    ตั้งค่าใน Cloudflare: Pages > kwang-app > Settings > Bindings > R2 bucket: ชื่อตัวแปร IMAGES */
@@ -8,6 +9,8 @@ const SUPABASE_URL = 'https://qkfdrvvlooojupvjjftm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_YAgw6a31XoOnolEokxuvqg_oqz_WeSq'; // คีย์สาธารณะเดียวกับหน้าเว็บ
 const PUBLIC_BASE = 'https://img.liangduang.com';
 const MAX_BYTES = 1.5 * 1024 * 1024;
+const AVATAR_MAX_BYTES = 512 * 1024;   // รูปโปรไฟล์ย่อเหลือ 400px อยู่แล้ว ปกติไม่ถึง 60 KB
+const AVATAR_DAILY_LIMIT = 20;
 const DAILY_LIMIT = 120; // ต่อคนต่อ 24 ชม. (ลงได้ราว 20 รายการ รายการละ 6 รูป) กันคนอัปโหลดรัวจนเปลืองพื้นที่
 const TYPES = { 'image/webp': 'webp', 'image/jpeg': 'jpg' };
 
@@ -34,23 +37,28 @@ export async function onRequestPost({ request, env }) {
   const user = await who.json().catch(() => null);
   if (!user || !/^[0-9a-f-]{36}$/.test(user.id || '')) return json({ error: 'กรุณาเข้าสู่ระบบก่อน' }, 401);
 
-  const pr = await fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${user.id}&select=twb_code`, {
-    headers: { Authorization: auth, apikey: supabaseKey },
-  });
-  const rows = pr.ok ? await pr.json().catch(() => []) : [];
-  if (!rows[0] || !rows[0].twb_code) return json({ error: 'ต้องมีรหัส TWB ที่ผูกกับบัญชีก่อน จึงจะลงประมูลได้' }, 403);
-
+  const avatar = (request.headers.get('X-Kind') || '').toLowerCase() === 'avatar';
+  const folder = `${avatar ? 'avatars' : 'auction-images'}/${user.id}/`;
   // จำกัดจำนวนอัปโหลดต่อวัน: ชื่อไฟล์ขึ้นต้นด้วยเวลา จึงนับไฟล์ของคนนี้ที่ใหม่กว่า 24 ชม. ได้ตรงๆ
-  const folder = `auction-images/${user.id}/`;
-  const recent = await env.IMAGES.list({ prefix: folder, startAfter: folder + (Date.now() - 86400000), limit: DAILY_LIMIT });
-  if (recent.objects.length >= DAILY_LIMIT) return json({ error: 'วันนี้อัปโหลดรูปครบจำนวนแล้ว ลองใหม่พรุ่งนี้' }, 429);
+  const limit = avatar ? AVATAR_DAILY_LIMIT : DAILY_LIMIT;
+  const recent = await env.IMAGES.list({ prefix: folder, startAfter: folder + (Date.now() - 86400000), limit });
+  if (recent.objects.length >= limit) return json({ error: 'วันนี้อัปโหลดรูปครบจำนวนแล้ว ลองใหม่พรุ่งนี้' }, 429);
+
+  if (!avatar) {
+    const pr = await fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${user.id}&select=twb_code`, {
+      headers: { Authorization: auth, apikey: supabaseKey },
+    });
+    const rows = pr.ok ? await pr.json().catch(() => []) : [];
+    if (!rows[0] || !rows[0].twb_code) return json({ error: 'ต้องมีรหัส TWB ที่ผูกกับบัญชีก่อน จึงจะลงประมูลได้' }, 403);
+  }
 
   const type = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
   const ext = TYPES[type];
   if (!ext) return json({ error: 'รองรับเฉพาะรูป webp หรือ jpeg' }, 415);
-  if (Number(request.headers.get('Content-Length') || 0) > MAX_BYTES) return json({ error: 'รูปใหญ่เกินไป' }, 413);
+  const maxBytes = avatar ? AVATAR_MAX_BYTES : MAX_BYTES;
+  if (Number(request.headers.get('Content-Length') || 0) > maxBytes) return json({ error: 'รูปใหญ่เกินไป' }, 413);
   const body = await request.arrayBuffer();
-  if (!body.byteLength || body.byteLength > MAX_BYTES) return json({ error: 'รูปใหญ่เกินไป' }, 413);
+  if (!body.byteLength || body.byteLength > maxBytes) return json({ error: 'รูปใหญ่เกินไป' }, 413);
   if (!looksLike(ext, new Uint8Array(body, 0, Math.min(12, body.byteLength)))) return json({ error: 'ไฟล์ไม่ใช่รูป' }, 415);
 
   const name = (request.headers.get('X-Name') || 'img').replace(/[^a-z0-9-]/gi, '').slice(0, 20) || 'img';
@@ -59,6 +67,18 @@ export async function onRequestPost({ request, env }) {
   await env.IMAGES.put(key, body, {
     httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' },
   });
+  if (avatar) {
+    // รูปโปรไฟล์: ลบรูปเก่า เหลือไว้แค่รูปใหม่กับรูปก่อนหน้า 1 รูป (เผื่อบันทึกโปรไฟล์ไม่สำเร็จ ลิงก์เดิมยังใช้ได้)
+    // ไฟล์ที่ย้ายมาจาก Supabase (avatar.jpg) ไม่ได้ขึ้นต้นด้วยเวลา จะเรียงอยู่ท้ายสุด จึงนับเป็นรูปเก่าที่สุด
+    const all = await env.IMAGES.list({ prefix: folder, limit: 1000 });
+    const isStamped = k => /^\d{13}-/.test(k.slice(folder.length));
+    const keys = all.objects.map(o => o.key)
+      .sort((a, b) => (isStamped(b) - isStamped(a)) || (a < b ? 1 : -1))
+      .filter(k => k !== key);
+    // เก็บรูปในช่วง 24 ชม. ไว้ด้วย ใช้นับจำนวนอัปโหลดต่อวัน
+    const old = keys.slice(1).filter(k => !isStamped(k) || Number(k.slice(folder.length, folder.length + 13)) < Date.now() - 86400000);
+    if (old.length) await env.IMAGES.delete(old);
+  }
   return json({ url: `${PUBLIC_BASE}/${key}` });
 }
 

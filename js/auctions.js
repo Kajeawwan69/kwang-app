@@ -54,21 +54,6 @@ const photoHTML = (a, size = 46) => a.image_url
   : `<span class="au-ph">${beetleSVG(size)}</span>`;
 /* แกลเลอรีหน้ารายละเอียด: โหลดรูปเต็มทีละรูป เฉพาะรูปที่กำลังดู (ประหยัดแบนด์วิดท์) */
 const gallery = { id: null, i: 0 };
-/* อัปโหลดรูปประมูลไป Cloudflare R2 ผ่าน /api/upload (functions/api/upload.js) คืนลิงก์ img.liangduang.com หรือ null */
-const R2_BASE = 'https://img.liangduang.com/';
-async function uploadR2(blob, name) {
-  const { data } = await sb.auth.getSession();
-  const token = data && data.session && data.session.access_token;
-  if (!token) return null;
-  const res = await fetch('/api/upload', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': blob.type || 'image/jpeg', 'X-Name': String(name) },
-    body: blob,
-  });
-  if (!res.ok) return null;
-  const out = await res.json().catch(() => null);
-  return out && typeof out.url === 'string' && out.url.startsWith(R2_BASE) ? out.url : null;
-}
 const photosOf = a => (a.image_urls && a.image_urls.length ? a.image_urls : a.image_url ? [a.image_url] : []);
 function galleryHTML(a) {
   const ph = photosOf(a);
@@ -566,7 +551,7 @@ function openCreate() {
         const stamp = Date.now();
         const up = async (blob, name) => {
           /* ส่งไป Cloudflare R2 ก่อน (โหลดรูปฟรีไม่จำกัด) ถ้า R2 ยังไม่พร้อมหรือมีปัญหา ใช้ Supabase Storage แทน */
-          const r2 = await uploadR2(blob, name).catch(() => null);
+          const r2 = await window.uploadR2(blob, name).catch(() => null);
           if (r2) return r2;
           const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
           const path = `${p.id}/${stamp}-${name}.${ext}`;

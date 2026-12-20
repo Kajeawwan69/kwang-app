@@ -240,16 +240,38 @@ function openAuthModal(mode) {
 }
 function closeModal() { $('#modal-slot').innerHTML = ''; }
 
+/* อัปโหลดรูปไป Cloudflare R2 ผ่าน /api/upload (functions/api/upload.js) คืนลิงก์ img.liangduang.com หรือ null
+   kind: 'auction' (ค่าเริ่มต้น ต้องมีรหัส TWB) หรือ 'avatar' (รูปโปรไฟล์) */
+const R2_BASE = 'https://img.liangduang.com/';
+async function uploadR2(blob, name, kind = 'auction') {
+  const { data } = await sb.auth.getSession();
+  const token = data && data.session && data.session.access_token;
+  if (!token) return null;
+  const res = await fetch('/api/upload', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': blob.type || 'image/jpeg', 'X-Name': String(name), 'X-Kind': kind },
+    body: blob,
+  });
+  if (!res.ok) return null;
+  const out = await res.json().catch(() => null);
+  return out && typeof out.url === 'string' && out.url.startsWith(R2_BASE) ? out.url : null;
+}
+window.uploadR2 = uploadR2;
+
 async function handleAvatarUpload(file) {
   const resized = await resizeImage(file, 400, 0.85);
-  const path = `${state.user.id}/avatar.jpg`;
-  const { error: upErr } = await sb.storage.from('avatars').upload(path, resized, {
-    contentType: 'image/jpeg', cacheControl: '3600', upsert: true,
-  });
-  if (upErr) throw upErr;
-  const { data: pub } = sb.storage.from('avatars').getPublicUrl(path);
-  const bustUrl = `${pub.publicUrl}?t=${Date.now()}`;
-  const { error: updErr } = await sb.from('profiles').update({ avatar_url: bustUrl }).eq('id', state.user.id);
+  /* เก็บที่ Cloudflare R2 ก่อน (โหลดรูปฟรีไม่จำกัด ไม่กินโควตา Supabase) ถ้า R2 มีปัญหาค่อยใช้ Supabase Storage แทน */
+  let url = await uploadR2(resized, 'avatar', 'avatar').catch(() => null);
+  if (!url) {
+    const path = `${state.user.id}/avatar.jpg`;
+    const { error: upErr } = await sb.storage.from('avatars').upload(path, resized, {
+      contentType: 'image/jpeg', cacheControl: '3600', upsert: true,
+    });
+    if (upErr) throw upErr;
+    const { data: pub } = sb.storage.from('avatars').getPublicUrl(path);
+    url = `${pub.publicUrl}?t=${Date.now()}`;
+  }
+  const { error: updErr } = await sb.from('profiles').update({ avatar_url: url }).eq('id', state.user.id);
   if (updErr) throw updErr;
 }
 

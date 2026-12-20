@@ -96,6 +96,11 @@
         <button type="submit" class="btn primary">บันทึก</button>
         <a class="us-link" href="${SUPABASE_URL}" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out"></i>เปิด Supabase</a>
       </form>
+      <div class="us-form" id="us-r2">
+        <div class="us-form-t">ย้ายรูปเดิมไป Cloudflare R2
+          <small id="us-r2-msg">รูปประมูลและรูปโปรไฟล์ที่ยังเก็บบน Supabase จะย้ายไป R2 ลดตัวเลขโหลดรูปของ Supabase (ไฟล์เดิมไม่ถูกลบ)</small></div>
+        <button type="button" class="btn" id="us-r2-btn"><i class="ph ph-cloud-arrow-up"></i>ย้ายรูปไป R2</button>
+      </div>
       <p class="us-foot"><i class="ph ph-info"></i>Supabase แพ็กฟรีไม่ตัดเงิน แต่ถ้าหลอดไหนเกิน 100% เว็บอาจถูกหยุดให้บริการ ส่วน Cloudflare ตั้งอีเมลเตือนไว้แล้วถ้ามีค่าใช้จ่าย</p>`;
 
     el.querySelector('#us-form').addEventListener('submit', async e => {
@@ -109,6 +114,35 @@
       btn.disabled = false;
       if (error) { e.target.querySelector('.us-form-t small').textContent = 'บันทึกไม่สำเร็จ: ' + error.message; return; }
       render(el);
+    });
+
+    el.querySelector('#us-r2-btn').addEventListener('click', async e => {
+      const btn = e.currentTarget;
+      const msg = el.querySelector('#us-r2-msg');
+      btn.disabled = true;
+      const skip = [];
+      let moved = 0;
+      try {
+        const { data } = await sb.auth.getSession();
+        const token = data && data.session && data.session.access_token;
+        for (let round = 0; round < 50; round++) {
+          msg.textContent = `กำลังย้าย... ย้ายแล้ว ${moved} รูป`;
+          const res = await fetch('/api/migrate-images', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ skip }),
+          });
+          const out = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(out.error || res.status);
+          moved += out.moved;
+          skip.push(...out.failed);
+          if (!out.remaining || (!out.moved && !out.failed.length)) break;
+        }
+        msg.textContent = `ย้ายเสร็จแล้ว ${moved} รูป` + (skip.length ? ` · ย้ายไม่ได้ ${skip.length} รูป (ไฟล์อาจถูกลบไปแล้ว)` : '');
+      } catch (err) {
+        msg.textContent = `ย้ายแล้ว ${moved} รูป แต่มีปัญหา: ${err.message || err}`;
+      }
+      btn.disabled = false;
     });
   }
 
