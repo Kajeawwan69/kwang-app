@@ -414,6 +414,7 @@ function bindThread() {
 /* ---------- popup ดูรูป: ปัดซ้าย/ขวา ลูกศร ปุ่มปิด กดพื้นหลังหรือ Esc เพื่อปิด ---------- */
 
 let lbClose = null;
+window.ldLightbox = (urls, start) => openLightbox(urls, start); /* หน้าแจ้งโกงใช้ร่วม */
 function openLightbox(urls, start) {
   if (!urls.length) return;
   if (lbClose) lbClose();

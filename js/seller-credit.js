@@ -241,7 +241,8 @@ async function renderList(root) {
   const [sellers, ratingMap, linked] = await Promise.all([fetchSellers(), fetchRatingMap(), linkedAccounts()]);
 
   if (state.loadError) {
-    root.innerHTML = `<div class="mb-empty"><i class="ph-fill ph-plug"></i><p>${esc(state.loadError)}</p></div>` + verifiedHTML(linked, ratingMap);
+    root.innerHTML = `<div class="sc-intro-actions" style="margin-bottom:12px"><a class="btn sr-btn-red sc-apply-btn" href="#credit/scam"><i class="ph-fill ph-siren"></i>แจ้งเตือนคนโกง</a></div>`
+      + `<div class="mb-empty"><i class="ph-fill ph-plug"></i><p>${esc(state.loadError)}</p></div>` + verifiedHTML(linked, ratingMap);
     return;
   }
 
@@ -280,6 +281,7 @@ async function renderList(root) {
         <p>ตรวจสอบรหัสสมาชิกผู้ขาย (TWB...) ก่อนซื้อขาย และช่วยกันให้คะแนน/คอมเมนต์ตามประสบการณ์จริง เพื่อความปลอดภัยของทุกคนในกลุ่ม</p>
         <div class="sc-intro-actions">
           <a class="btn primary sc-apply-btn" href="${SELLER_API_URL}?page=register" target="_blank" rel="noopener"><i class="ph-fill ph-identification-badge"></i>สมัครรหัสสมาชิก</a>
+          <a class="btn sr-btn-red sc-apply-btn" href="#credit/scam"><i class="ph-fill ph-siren"></i>แจ้งเตือนคนโกง</a>
           <button type="button" class="btn ghost sc-apply-btn" id="sc-status-toggle"><i class="ph-fill ph-magnifying-glass"></i>เช็คสถานะการสมัครของฉัน</button>
         </div>
       </div>
@@ -422,13 +424,16 @@ function renderForm(slot, seller, profile, myReview, masked = false) {
   });
 }
 
-async function go() {
+async function go(arg) {
   const root = $('#credit-root');
+  if (!root) return;
+  /* #credit/scam = รายการแจ้งเตือนคนโกง, #credit/<id> = โพสต์แจ้งโกงโพสต์เดียว (js/scam-reports.js) */
+  if (window.ldScam && window.ldScam.handles(arg)) return window.ldScam.show(root, arg);
   state.query = ''; /* เปิดแท็บใหม่ทุกครั้งเริ่มจากหน้าภาพรวม */
-  if (root) await renderList(root);
+  await renderList(root);
 }
 
 /* รีโหลดทุกครั้งที่เปิดแท็บนี้ กันข้อมูลค้าง */
-window.addEventListener('tab-shown', e => { if (e.detail.tab === 'credit') go(); });
+window.addEventListener('tab-shown', e => { if (e.detail.tab === 'credit') go(e.detail.arg); });
 
 })();
