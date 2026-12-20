@@ -359,6 +359,7 @@ window.LD_EN = {
   "ปุ่มออกจากระบบและแผงควบคุมผู้ดูแลอยู่ในหน้าโปรไฟล์ของคุณแล้ว หาง่ายขึ้น": "Sign out and the admin panel are now on your profile page, easier to find",
   "รูปประมูลที่ลงใหม่ไฟล์เล็กลงอีกราว {0}% เปิดเร็วขึ้นและประหยัดเน็ต": "New auction photos are about {0}% smaller: faster to open and lighter on data",
   "หน้ารายละเอียดประมูลไม่โหลดรูปซ้ำตอนอัปเดตราคาอัตโนมัติ": "The auction page no longer reloads photos when the price auto-refreshes",
+  "แก้ลงประมูลไม่สำเร็จเมื่อใช้รูปจากกล้องมือถือ Android (ไฟล์ .heic) ตอนนี้รูปตัวอย่างขึ้นปกติและลงประมูลได้แล้ว": "Fixed auction posting failing with Android camera photos (.heic files). Previews now show and listings post normally",
   "รูปที่ลงจาก iPhone และแอป Line/Facebook ไฟล์เล็กลงราวครึ่งหนึ่ง": "Photos uploaded from iPhone and the Line/Facebook apps are about half the size",
   "การใช้งานระบบ": "System usage",
   "กำลังโหลด...": "Loading...",
