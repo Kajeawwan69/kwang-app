@@ -211,7 +211,7 @@ async function showDetail(root, id) {
 
       ${imgs.length ? `<section class="sr-sec">
         <h4>หลักฐานประกอบ (${imgs.length})</h4>
-        <div class="fr-imgs">${imgs.map(u => `<a class="fr-img" href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="รูปหลักฐาน" loading="lazy"></a>`).join('')}</div>
+        <div class="fr-imgs">${imgs.map((u, i) => `<button type="button" class="fr-img" data-i="${i}" aria-label="ดูหลักฐานรูปที่ ${i + 1}"><img src="${esc(u)}" alt="รูปหลักฐาน" loading="lazy"></button>`).join('')}</div>
       </section>` : ''}
 
       ${r.admin_note ? `<section class="sr-sec sr-note">
@@ -248,6 +248,9 @@ async function showDetail(root, id) {
 
   $('#sr-back').addEventListener('click', () => window.go('credit/scam'));
   $('#sr-appeal').addEventListener('click', () => openAppeal(r));
+  root.querySelectorAll('.sr-file .fr-img').forEach(b => b.addEventListener('click', () => {
+    if (window.ldLightbox) window.ldLightbox(imgs, +b.dataset.i); else window.open(imgs[+b.dataset.i], '_blank', 'noopener');
+  }));
   const del = $('#sr-del');
   if (del) del.addEventListener('click', () => confirmBox('ลบเคสนี้?', 'ลบแล้วกู้คืนไม่ได้', async () => {
     const { error: e } = await sb.rpc('scam_delete_report', { p_id: r.id });
