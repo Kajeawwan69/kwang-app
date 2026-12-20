@@ -83,12 +83,38 @@ async function fetchRatingMap() {
   return map;
 }
 
-async function fetchMyStatus(phone) {
-  const res = await fetch(`${SELLER_API_URL}?page=api&action=myStatus&phone=${encodeURIComponent(phone)}`);
-  const json = await res.json();
-  if (!json.ok) throw new Error(json.message || 'ตรวจสอบสถานะไม่สำเร็จ');
-  return json.items || [];
+/* ในชีตบางคนกรอกเบอร์แบบมีขีด/เว้นวรรค (062-4526867) แต่ระบบสมัครเทียบเบอร์แบบตรงตัว
+   เลยลองค้นทุกรูปแบบที่พบบ่อยพร้อมกัน แล้วรวมผลโดยตัดตัวซ้ำ */
+function phoneVariants(phone) {
+  const raw = String(phone || '').trim();
+  const d = raw.replace(/\D/g, '');
+  const out = new Set([raw, d]);
+  if (/^0\d{9}$/.test(d)) {
+    out.add(`${d.slice(0, 3)}-${d.slice(3)}`);
+    out.add(`${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`);
+    out.add(`${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}`);
+    out.add(d.slice(1)); /* Google Sheet อาจตัด 0 หน้าเบอร์ทิ้งถ้าช่องเป็นตัวเลข */
+  } else if (/^0\d{8}$/.test(d)) {
+    out.add(`${d.slice(0, 2)}-${d.slice(2)}`);
+    out.add(`${d.slice(0, 2)}-${d.slice(2, 5)}-${d.slice(5)}`);
+    out.add(d.slice(1));
+  }
+  return [...out].filter(Boolean);
 }
+async function fetchMyStatus(phone) {
+  const results = await Promise.all(phoneVariants(phone).map(v =>
+    fetch(`${SELLER_API_URL}?page=api&action=myStatus&phone=${encodeURIComponent(v)}`).then(r => r.json()).catch(() => null)));
+  const ok = results.filter(j => j && j.ok);
+  if (!ok.length) throw new Error((results.find(j => j && j.message) || {}).message || 'ตรวจสอบสถานะไม่สำเร็จ');
+  const seen = new Set();
+  return ok.flatMap(j => j.items || []).filter(i => {
+    const k = [i.timestamp, i.name, i.memberCode, i.status].join('|');
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+window.fetchSheetStatus = fetchMyStatus; /* แผงแอดมินใช้เช็คคำขอผูกรหัส */
 
 function statusCardHTML(r) {
   let badgeCls = 'sc-status-pending', badgeLabel = 'รอตรวจสอบ', extra = '';

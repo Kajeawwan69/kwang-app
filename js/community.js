@@ -408,11 +408,11 @@ async function checkOneTwb(el) {
   };
   if (!window.SELLER_API_URL) { set('warn', '<i class="ph-fill ph-warning"></i>เช็คกับชีตไม่ได้', 2); return; }
   try {
-    const [res, sellers] = await Promise.all([
-      phone ? fetch(`${window.SELLER_API_URL}?page=api&action=myStatus&phone=${encodeURIComponent(phone)}`).then(r => r.json()) : Promise.resolve({ ok: true, items: [] }),
+    /* fetchSheetStatus ค้นเบอร์ทั้งแบบมีขีดและไม่มีขีด (ในชีตบางคนกรอก 062-4526867) */
+    const [items, sellers] = await Promise.all([
+      phone ? window.fetchSheetStatus(phone) : Promise.resolve([]),
       sheetSellers(),
     ]);
-    const items = (res && res.ok && res.items) || [];
     const hit = items.find(i => normCode(i.memberCode) === want);
     const bySheetCode = sellers.find(s => normCode(s.code) === want);
     const sheetLine = x => `ในชีต: <b>${esc(x.name || '-')}</b>${x.facebook ? ` · FB ${esc(x.facebook)}` : ''}`;
