@@ -388,6 +388,7 @@ window.LD_EN = {
   "ย้ายรูปเดิมไป Cloudflare R2": "Move existing photos to Cloudflare R2",
   "รูปประมูลและรูปโปรไฟล์ที่ยังเก็บบน Supabase จะย้ายไป R2 ลดตัวเลขโหลดรูปของ Supabase (ไฟล์เดิมไม่ถูกลบ)": "Auction and profile photos still stored on Supabase move to R2, lowering Supabase image downloads (original files are kept)",
   "ย้ายรูปไป R2": "Move photos to R2",
+  "มีรูปค้างบน Supabase {0} รูป กดย้ายไป R2 เพื่อลดตัวเลขโหลดรูปของ Supabase (ไฟล์เดิมไม่ถูกลบ)": "{0} photos are still on Supabase. Move them to R2 to lower Supabase image downloads (original files are kept)",
   "เว็บมีภาษาอังกฤษแล้ว กดปุ่ม EN มุมขวาบนเพื่อสลับภาษา": "The website is now available in English. Press EN at the top right to switch.",
 
   /* ---------- ชื่อด้วง (ตัวกรอง/ตัวอย่าง) ---------- */
