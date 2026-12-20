@@ -96,8 +96,9 @@ function rowHTML(t, showRoom) {
     </a>`;
 }
 
-const head = (eyebrow, title, newBtn = true) => `
+const head = (eyebrow, title, newBtn = true, logo = '') => `
   <div class="au-head">
+    ${logo ? `<img class="fr-head-logo" src="img/forum/${logo}.webp" alt="" width="72" height="72">` : ''}
     <div><div class="au-eyebrow">${eyebrow}</div><h1 class="au-h1">${title}</h1></div>
     ${newBtn ? '<button type="button" class="btn au-gold" id="fr-new"><i class="ph ph-plus"></i>ตั้งกระทู้</button>' : ''}
   </div>`;
@@ -132,7 +133,7 @@ async function showHome() {
       ${Object.entries(ROOMS).map(([k, r]) => {
         const s = stats[k];
         return `<a class="fr-room" href="#forum/${k}">
-          <span class="fr-room-ic"><i class="ph-fill ${r.icon}"></i></span>
+          <img class="fr-room-ic" src="img/forum/${k}.webp" alt="" width="72" height="72">
           <span class="fr-room-mid"><b>${r.name}</b><small>${r.desc}</small></span>
           <span class="fr-room-n"><b>${s ? s.threads : 0}</b><small>กระทู้</small></span>
         </a>`;
@@ -166,13 +167,13 @@ async function showRoom(room) {
   const key = roomKey(room);
   let c = cache.get(key);
   if (!c || !fresh(c.at)) {
-    root.innerHTML = head('Forum', r.name) + '<div class="skel skel-row"></div><div class="skel skel-row"></div><div class="skel skel-row"></div>';
+    root.innerHTML = head('Forum', r.name, true, room) + '<div class="skel skel-row"></div><div class="skel skel-row"></div><div class="skel skel-row"></div>';
     try {
       const items = await fetchRoomPage(room, 0);
       c = { items, done: items.length < PAGE, at: Date.now() };
       cache.set(key, c);
     } catch (err) {
-      root.innerHTML = head('Forum', r.name, false) + `<div class="mb-empty"><p>โหลดกระทู้ไม่สำเร็จ: ${esc(err.message)}</p></div>`;
+      root.innerHTML = head('Forum', r.name, false, room) + `<div class="mb-empty"><p>โหลดกระทู้ไม่สำเร็จ: ${esc(err.message)}</p></div>`;
       return;
     }
   }
@@ -186,7 +187,7 @@ function renderRoom(room, c) {
   const chips = [['all', 'ทั้งหมด'], ...Object.entries(KINDS).map(([k, v]) => [k, v.name])];
   root.innerHTML = `
     <a class="fr-back" href="#forum"><i class="ph ph-arrow-left"></i>ทุกห้อง</a>
-    ${head('Forum', r.name)}
+    ${head('Forum', r.name, true, room)}
     <p class="fr-intro">${r.desc}</p>
     <form class="fr-search" id="fr-search" role="search">
       <i class="ph ph-magnifying-glass"></i>
