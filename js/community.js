@@ -37,8 +37,35 @@ const timeAgo = iso => {
   return new Date(iso).toLocaleDateString(window.LD_LOCALE || 'th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
 };
 
+/* มือถือ Samsung/iPhone ถ่ายรูปเป็น .heic ซึ่ง Chrome/Android เปิดไม่ได้ (รูปขึ้นไอคอนเสีย ย่อรูปไม่ได้ ลงโพสต์ไม่สำเร็จ)
+   เจอไฟล์ heic เมื่อไหร่ แปลงเป็น jpeg ในเครื่องก่อน โหลดตัวแปลง (heic2any) เฉพาะตอนต้องใช้เท่านั้น */
+const isHeic = file => /image\/hei[cf]/i.test(file.type || '') || /\.hei[cf]$/i.test(file.name || '');
+let heicLib = null;
+function loadHeicLib() {
+  if (window.heic2any) return Promise.resolve(window.heic2any);
+  heicLib = heicLib || new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+    s.onload = () => window.heic2any ? res(window.heic2any) : rej(new Error('โหลดตัวแปลงรูป HEIC ไม่สำเร็จ'));
+    s.onerror = () => { heicLib = null; rej(new Error('โหลดตัวแปลงรูป HEIC ไม่สำเร็จ ลองใหม่อีกครั้ง')); };
+    document.head.appendChild(s);
+  });
+  return heicLib;
+}
+async function prepareImage(file) {
+  if (!file || !isHeic(file)) return file;
+  /* Safari เปิด heic ได้เองอยู่แล้ว ไม่ต้องแปลง */
+  try { (await createImageBitmap(file)).close(); return file; } catch {}
+  const heic2any = await loadHeicLib();
+  let out = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.9 });
+  if (Array.isArray(out)) out = out[0];
+  const name = (file.name || 'photo').replace(/\.hei[cf]$/i, '') + '.jpg';
+  try { return new File([out], name, { type: 'image/jpeg' }); } catch { return out; }
+}
+
 async function resizeImage(file, maxDim = 1600, quality = 0.82, type = 'image/jpeg') {
   let source, width, height;
+  file = await prepareImage(file);
   try {
     source = await createImageBitmap(file, { imageOrientation: 'from-image' });
     width = source.width; height = source.height;
@@ -46,7 +73,7 @@ async function resizeImage(file, maxDim = 1600, quality = 0.82, type = 'image/jp
     source = await new Promise((res, rej) => {
       const img = new Image();
       img.onload = () => res(img);
-      img.onerror = rej;
+      img.onerror = () => rej(new Error('เปิดไฟล์รูปนี้ไม่ได้ ลองเลือกรูปอื่น หรือแคปหน้าจอรูปนั้นแล้วใช้รูปที่แคปแทน'));
       img.src = URL.createObjectURL(file);
     });
     width = source.naturalWidth; height = source.naturalHeight;
@@ -99,6 +126,7 @@ window.openProfileModal = () => openProfileModal();
 window.ldLogout = () => handleLogout();
 window.ldOpenAdmin = () => openAdminModal();
 window.resizeImage = (f, d, q, t) => resizeImage(f, d, q, t);
+window.ldPrepareImage = f => prepareImage(f);
 window.ldToast = msg => toast(msg);
 window.refreshSession = () => refreshSession();
 
