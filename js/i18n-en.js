@@ -385,6 +385,9 @@ window.LD_EN = {
   "เปิด Supabase": "Open Supabase",
   "Supabase แพ็กฟรีไม่ตัดเงิน แต่ถ้าหลอดไหนเกิน {0}% เว็บอาจถูกหยุดให้บริการ ส่วน Cloudflare ตั้งอีเมลเตือนไว้แล้วถ้ามีค่าใช้จ่าย": "Supabase's free plan never charges, but if any bar passes {0}% the site may be suspended. Cloudflare will email you about any charges.",
   "ตัวเลขไม่ถูกต้อง": "Invalid number",
+  "ย้ายรูปเดิมไป Cloudflare R2": "Move existing photos to Cloudflare R2",
+  "รูปประมูลและรูปโปรไฟล์ที่ยังเก็บบน Supabase จะย้ายไป R2 ลดตัวเลขโหลดรูปของ Supabase (ไฟล์เดิมไม่ถูกลบ)": "Auction and profile photos still stored on Supabase move to R2, lowering Supabase image downloads (original files are kept)",
+  "ย้ายรูปไป R2": "Move photos to R2",
   "เว็บมีภาษาอังกฤษแล้ว กดปุ่ม EN มุมขวาบนเพื่อสลับภาษา": "The website is now available in English. Press EN at the top right to switch.",
 
   /* ---------- ชื่อด้วง (ตัวกรอง/ตัวอย่าง) ---------- */
