@@ -521,12 +521,23 @@ function openCreate() {
       if (!inp.value) { const d = new Date(now + 86400e3); d.setMinutes(0, 0, 0); inp.value = localVal(d); }
     }
   });
-  $('#au-file').addEventListener('change', () => {
-    const picked = [...$('#au-file').files].filter(f => f.type.startsWith('image/'));
+  $('#au-file').addEventListener('change', async () => {
+    const picked = [...$('#au-file').files].filter(f => f.type.startsWith('image/') || /\.hei[cf]$/i.test(f.name));
+    $('#au-file').value = '';
     const room = MAX_PHOTOS - files.length;
     if (picked.length > room) toast(`ลงได้สูงสุด ${MAX_PHOTOS} รูป เลือกไว้ ${room} รูปแรก`);
-    picked.slice(0, room).forEach(f => files.push({ file: f, url: URL.createObjectURL(f) }));
-    $('#au-file').value = '';
+    const btn = $('#au-submit');
+    btn.disabled = true;
+    try {
+      /* รูป .heic จากมือถือ แปลงเป็น jpeg ก่อน ให้รูปตัวอย่างขึ้นและอัปโหลดได้ */
+      for (const f of picked.slice(0, room)) {
+        let file = f;
+        try { file = await window.ldPrepareImage(f); }
+        catch (err) { toast(err.message || 'แปลงรูปไม่สำเร็จ'); continue; }
+        files.push({ file, url: URL.createObjectURL(file) });
+        drawPhotos();
+      }
+    } finally { btn.disabled = false; }
     drawPhotos();
   });
   $('#au-form').addEventListener('submit', async e => {
