@@ -42,23 +42,32 @@ function statusPill(s) {
   const st = STATUS[s] || STATUS.pending;
   return `<span class="sr-st ${st.cls}"><i class="ph-fill ${st.icon}"></i>${st.name}</span>`;
 }
+const caseNo = id => 'LD-' + String(id).replace(/-/g, '').slice(0, 6).toUpperCase();
 
 function cardHTML(r) {
-  const tags = [
-    r.scammer_phone && `<span><i class="ph ph-phone"></i>${esc(r.scammer_phone)}</span>`,
-    r.scammer_bank && `<span><i class="ph ph-bank"></i>${esc(r.scammer_bank)}</span>`,
-    r.amount && `<span><i class="ph ph-money"></i>${esc(fmtBaht(r.amount))}</span>`,
-  ].filter(Boolean).join('');
+  const cell = (label, val) => `<div><span>${label}</span><b>${val ? esc(val) : '<em>ไม่ระบุ</em>'}</b></div>`;
   return `
-    <a class="sr-card" href="#credit/${esc(r.id)}">
-      <div class="sr-card-top"><b>${esc(r.scammer_name)}</b>${statusPill(r.status)}</div>
-      ${tags ? `<div class="sr-tags">${tags}</div>` : ''}
-      <p class="sr-excerpt">${esc(r.body.slice(0, 140))}${r.body.length > 140 ? '…' : ''}</p>
-      <small class="sr-meta">แจ้งโดย ${esc(nameOf(r.reporter))} · ${esc(fmtDate(r.created_at))}${r.image_urls && r.image_urls.length ? ` · <i class="ph ph-image"></i>${r.image_urls.length}` : ''}</small>
+    <a class="sr-case sr-case-${esc(r.status)}" href="#credit/${esc(r.id)}">
+      <div class="sr-case-bar">
+        <span class="sr-case-no">เคส ${caseNo(r.id)}</span>
+        ${statusPill(r.status)}
+      </div>
+      <div class="sr-case-main">
+        <span class="sr-case-label">ผู้ถูกแจ้ง</span>
+        <b class="sr-case-name">${esc(r.scammer_name)}</b>
+        <div class="sr-case-grid">
+          ${cell('เบอร์โทร', r.scammer_phone)}
+          ${cell('บัญชี', r.scammer_bank)}
+          ${cell('ความเสียหาย', r.amount ? fmtBaht(r.amount) : '')}
+        </div>
+      </div>
+      <div class="sr-case-foot">
+        <span>แจ้งเมื่อ ${esc(fmtDate(r.created_at))}${r.image_urls && r.image_urls.length ? ` · หลักฐาน ${r.image_urls.length} รูป` : ''}</span>
+        <span class="sr-case-open">ดูรายละเอียด<i class="ph ph-caret-right"></i></span>
+      </div>
     </a>`;
 }
 
-/* ค้นด้วยชื่อ / เฟซบุ๊ก / เบอร์ / เลขบัญชี (ตัดอักขระที่มีความหมายใน filter ของ PostgREST ออก) */
 async function fetchPage(from) {
   let qb = sb.from('scam_reports').select(COLS).order('created_at', { ascending: false }).range(from, from + PAGE - 1);
   const q = list.q.replace(/[,()%*\\:"']/g, ' ').trim();
@@ -73,19 +82,46 @@ async function fetchPage(from) {
   return data || [];
 }
 
+async function fetchStats() {
+  const head = { count: 'exact', head: true };
+  const [all, ver] = await Promise.all([
+    sb.from('scam_reports').select('id', head),
+    sb.from('scam_reports').select('id', head).eq('status', 'verified'),
+  ]);
+  return { all: all.count, verified: ver.count };
+}
+
 async function showList(root) {
   root.innerHTML = `
     <button type="button" class="mb-back" id="sr-back"><i class="ph-fill ph-arrow-left"></i>กลับไปหน้ารหัสซื้อขาย</button>
-    <div class="sr-hero">
-      <i class="ph-fill ph-siren"></i>
-      <div>
-        <h2>แจ้งเตือนคนโกง</h2>
-        <p>เคยโดนโกงจากการซื้อขายด้วง แจ้งไว้ตรงนี้เพื่อเตือนเพื่อนสมาชิก ก่อนโอนเงินลองค้นชื่อ เบอร์ หรือเลขบัญชีของคนที่คุยอยู่ก่อนทุกครั้ง</p>
-        <button type="button" class="btn sr-btn-red" id="sr-new"><i class="ph-fill ph-megaphone"></i>โพสต์แจ้งคนโกง</button>
+    <section class="sr-hq">
+      <div class="sr-hq-tape" aria-hidden="true"></div>
+      <div class="sr-hq-body">
+        <span class="sr-hq-kicker"><i class="ph-fill ph-warning-octagon"></i>SCAM ALERT · LIANGDUANG</span>
+        <h2>ระบบแจ้งเตือนคนโกง</h2>
+        <p>ฐานข้อมูลการโกงในการซื้อขายด้วง รวบรวมจากสมาชิกและตรวจสอบโดยแอดมิน ใช้ตรวจสอบก่อนโอนเงินทุกครั้ง</p>
+        <div class="sr-hq-stats">
+          <div><b id="sr-stat-all">–</b><span>เคสทั้งหมด</span></div>
+          <div><b id="sr-stat-ver">–</b><span>ยืนยันโดยแอดมิน</span></div>
+        </div>
+        <button type="button" class="btn sr-btn-red" id="sr-new"><i class="ph-fill ph-file-plus"></i>ยื่นเรื่องแจ้งคนโกง</button>
       </div>
+    </section>
+
+    <div class="sr-check">
+      <b><i class="ph-fill ph-list-checks"></i>ก่อนโอนเงิน ตรวจ 3 ข้อ</b>
+      <ol>
+        <li>ค้นชื่อ เบอร์ และเลขบัญชีของผู้ขายในช่องด้านล่าง</li>
+        <li>ขอรหัส TWB แล้วค้นในหน้ารหัสซื้อขาย ว่าชื่อและเฟซบุ๊กตรงกัน</li>
+        <li>ชื่อบัญชีที่โอนต้องตรงกับชื่อผู้ขาย</li>
+      </ol>
     </div>
-    <p class="sr-disclaimer"><i class="ph-fill ph-info"></i>โพสต์ที่ยังไม่ผ่านการตรวจสอบเป็นข้อมูลจากผู้แจ้งเท่านั้น ถ้าคุณถูกแจ้งและข้อมูลไม่ถูกต้อง หรือเคลียร์กันแล้ว เปิดโพสต์แล้วกด "ติดต่อแอดมินเพื่อชี้แจง" ได้</p>
-    <input type="search" class="stats-search" id="sr-search" placeholder="ค้นหาชื่อ / เฟซบุ๊ก / เบอร์โทร / เลขบัญชี">
+
+    <div class="sr-search-wrap">
+      <i class="ph ph-magnifying-glass"></i>
+      <input type="search" class="stats-search" id="sr-search" placeholder="ค้นหาชื่อ / เฟซบุ๊ก / เบอร์โทร / เลขบัญชี">
+    </div>
+    <p class="sr-disclaimer"><i class="ph-fill ph-scales"></i>เคสสถานะ "รอแอดมินตรวจสอบ" เป็นข้อมูลจากผู้แจ้งฝ่ายเดียว ผู้ถูกแจ้งมีสิทธิ์ชี้แจงได้ทุกเคส โดยเปิดเคสแล้วกด "ติดต่อแอดมินเพื่อชี้แจง"</p>
     <div id="sr-list"></div>`;
   $('#sr-back').addEventListener('click', () => window.go('credit'));
   $('#sr-new').addEventListener('click', openCompose);
@@ -93,6 +129,11 @@ async function showList(root) {
   search.value = list.q;
   let t;
   search.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { list.q = search.value; load(true); }, 350); });
+  fetchStats().then(s => {
+    const a = $('#sr-stat-all'), v = $('#sr-stat-ver');
+    if (a && s.all != null) a.textContent = s.all.toLocaleString('th-TH');
+    if (v && s.verified != null) v.textContent = s.verified.toLocaleString('th-TH');
+  }).catch(() => {});
   await load(true);
 }
 
@@ -134,43 +175,73 @@ async function showDetail(root, id) {
   const staff = isStaff();
   const fb = fbLink(r.scammer_facebook);
   const imgs = (r.image_urls || []).filter(u => IMG_OK.test(u));
-  const row = (icon, label, val) => val ? `<div class="sr-row"><i class="ph ${icon}"></i><span>${label}</span><b>${val}</b></div>` : '';
+  const field = (label, val, mono) => `<div class="sr-field"><span>${label}</span><b${mono ? ' class="sr-mono"' : ''}>${val || '<em>ไม่ระบุ</em>'}</b></div>`;
+  const st = STATUS[r.status] || STATUS.pending;
 
   root.innerHTML = `
     <button type="button" class="mb-back" id="sr-back"><i class="ph-fill ph-arrow-left"></i>รายการแจ้งเตือนคนโกง</button>
-    <div class="sr-detail">
-      <div class="sr-card-top"><h2>${esc(r.scammer_name)}</h2>${statusPill(r.status)}</div>
-      <div class="sr-rows">
-        ${row('ph-facebook-logo', 'เฟซบุ๊ก', fb ? `<a href="${esc(fb)}" target="_blank" rel="noopener nofollow">${esc(fb)}</a>` : esc(r.scammer_facebook || ''))}
-        ${row('ph-phone', 'เบอร์โทร', esc(r.scammer_phone || ''))}
-        ${row('ph-bank', 'บัญชีธนาคาร', esc(r.scammer_bank || ''))}
-        ${row('ph-money', 'ยอดเงินที่เสียหาย', r.amount ? esc(fmtBaht(r.amount)) : '')}
-      </div>
-      <p class="sr-body">${esc(r.body)}</p>
-      ${imgs.length ? `<div class="fr-imgs">${imgs.map(u => `<a class="fr-img" href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="รูปหลักฐาน" loading="lazy"></a>`).join('')}</div>` : ''}
-      <small class="sr-meta">แจ้งโดย <a href="#profile/${esc(r.reporter_id)}">${esc(nameOf(r.reporter))}</a> · ${esc(fmtDate(r.created_at))}</small>
-      ${r.admin_note ? `<div class="sr-note"><i class="ph-fill ph-shield-check"></i><div><b>หมายเหตุจากแอดมิน</b><p>${esc(r.admin_note)}</p></div></div>` : ''}
-      ${mine || staff ? `<div class="sr-own"><button type="button" class="btn danger" id="sr-del"><i class="ph ph-trash"></i>ลบโพสต์</button></div>` : ''}
-    </div>
-
-    <div class="sr-appeal">
-      <i class="ph-fill ph-hand-palm"></i>
-      <div>
-        <b>คุณคือคนที่ถูกแจ้งในโพสต์นี้?</b>
-        <p>ถ้าข้อมูลไม่ถูกต้อง ส่งของแล้ว คืนเงินแล้ว หรือเคลียร์กันได้แล้ว ติดต่อแอดมินเพื่อชี้แจงพร้อมหลักฐานได้ แอดมินจะตรวจสอบและอัปเดตสถานะหรือลบโพสต์ให้</p>
-        <div class="sc-intro-actions">
-          <button type="button" class="btn primary sc-apply-btn" id="sr-appeal"><i class="ph-fill ph-chat-circle-text"></i>ติดต่อแอดมินเพื่อชี้แจง</button>
-          <a class="btn ghost sc-apply-btn" href="${ADMIN_FB}" target="_blank" rel="noopener"><i class="ph-fill ph-facebook-logo"></i>ทักแอดมินทางเพจ</a>
+    <article class="sr-file sr-case-${esc(r.status)}">
+      <header class="sr-file-head">
+        <div>
+          <span class="sr-file-kicker">แฟ้มเคสแจ้งโกง</span>
+          <span class="sr-file-no">${caseNo(r.id)}</span>
         </div>
+        ${statusPill(r.status)}
+      </header>
+      <div class="sr-file-status"><i class="ph-fill ${st.icon}"></i>${
+        r.status === 'verified' ? 'แอดมินตรวจสอบหลักฐานแล้ว ยืนยันว่าเป็นการโกงจริง'
+        : r.status === 'cleared' ? 'เรื่องนี้ได้รับการชี้แจงหรือเคลียร์กันเรียบร้อยแล้ว'
+        : 'ข้อมูลจากผู้แจ้งฝ่ายเดียว อยู่ระหว่างรอแอดมินตรวจสอบหลักฐาน'}</div>
+
+      <section class="sr-sec">
+        <h4>ข้อมูลผู้ถูกแจ้ง</h4>
+        <div class="sr-file-name">${esc(r.scammer_name)}</div>
+        <div class="sr-fields">
+          ${field('เฟซบุ๊ก', fb ? `<a href="${esc(fb)}" target="_blank" rel="noopener nofollow">${esc(fb.replace(/^https:\/\/(www\.|m\.)?/, ''))}</a>` : esc(r.scammer_facebook || ''))}
+          ${field('เบอร์โทร', esc(r.scammer_phone || ''), true)}
+          ${field('บัญชีธนาคาร / พร้อมเพย์', esc(r.scammer_bank || ''), true)}
+          ${field('มูลค่าความเสียหาย', r.amount ? esc(fmtBaht(r.amount)) : '')}
+        </div>
+      </section>
+
+      <section class="sr-sec">
+        <h4>รายละเอียดเหตุการณ์</h4>
+        <p class="sr-body">${esc(r.body)}</p>
+      </section>
+
+      ${imgs.length ? `<section class="sr-sec">
+        <h4>หลักฐานประกอบ (${imgs.length})</h4>
+        <div class="fr-imgs">${imgs.map(u => `<a class="fr-img" href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="รูปหลักฐาน" loading="lazy"></a>`).join('')}</div>
+      </section>` : ''}
+
+      ${r.admin_note ? `<section class="sr-sec sr-note">
+        <h4><i class="ph-fill ph-shield-check"></i>ผลการตรวจสอบจากแอดมิน</h4>
+        <p>${esc(r.admin_note)}</p>
+        ${r.updated_at ? `<small>อัปเดต ${esc(fmtDate(r.updated_at))}</small>` : ''}
+      </section>` : ''}
+
+      <footer class="sr-file-foot">
+        <span>ผู้แจ้ง <a href="#profile/${esc(r.reporter_id)}">${esc(nameOf(r.reporter))}</a></span>
+        <span>วันที่แจ้ง ${esc(fmtDate(r.created_at))}</span>
+        ${mine || staff ? `<button type="button" class="mb-link sr-del" id="sr-del"><i class="ph ph-trash"></i>ลบเคสนี้</button>` : ''}
+      </footer>
+    </article>
+
+    <section class="sr-appeal">
+      <h4><i class="ph-fill ph-scales"></i>สิทธิ์การชี้แจงของผู้ถูกแจ้ง</h4>
+      <p>หากคุณคือบุคคลในเคสนี้ และข้อมูลไม่ถูกต้อง ได้ส่งสินค้าหรือคืนเงินแล้ว หรือตกลงกันได้แล้ว คุณมีสิทธิ์ชี้แจงพร้อมแนบหลักฐาน แอดมินจะพิจารณาและปรับสถานะเคส หรือลบเคสออกจากระบบ</p>
+      <div class="sc-intro-actions">
+        <button type="button" class="btn primary sc-apply-btn" id="sr-appeal"><i class="ph-fill ph-chat-circle-text"></i>ติดต่อแอดมินเพื่อชี้แจง</button>
+        <a class="btn ghost sc-apply-btn" href="${ADMIN_FB}" target="_blank" rel="noopener"><i class="ph-fill ph-facebook-logo"></i>ทักแอดมินทางเพจ</a>
       </div>
-    </div>
+    </section>
 
     ${staff ? `
     <div class="stats-form sr-admin">
-      <label>แอดมิน: สถานะโพสต์</label>
+      <label>แอดมิน: สถานะเคส</label>
       <select id="sr-status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${r.status === k ? ' selected' : ''}>${v.name}</option>`).join('')}</select>
       <div class="field" style="margin-top:10px">
-        <textarea id="sr-note" rows="3" maxlength="1000" placeholder="หมายเหตุที่ทุกคนเห็น เช่น ผลการชี้แจง หรือเหตุผลที่ยืนยัน">${esc(r.admin_note || '')}</textarea>
+        <textarea id="sr-note" rows="3" maxlength="1000" placeholder="ผลการตรวจสอบที่ทุกคนเห็น เช่น ผลการชี้แจง หรือเหตุผลที่ยืนยัน">${esc(r.admin_note || '')}</textarea>
       </div>
       <div class="submit-row"><button type="button" class="btn primary" id="sr-save" style="flex:1">บันทึกสถานะ</button></div>
     </div>` : ''}`;
@@ -178,7 +249,7 @@ async function showDetail(root, id) {
   $('#sr-back').addEventListener('click', () => window.go('credit/scam'));
   $('#sr-appeal').addEventListener('click', () => openAppeal(r));
   const del = $('#sr-del');
-  if (del) del.addEventListener('click', () => confirmBox('ลบโพสต์นี้?', 'ลบแล้วกู้คืนไม่ได้', async () => {
+  if (del) del.addEventListener('click', () => confirmBox('ลบเคสนี้?', 'ลบแล้วกู้คืนไม่ได้', async () => {
     const { error: e } = await sb.rpc('scam_delete_report', { p_id: r.id });
     if (e) { toast(e.message); return; }
     toast('ลบโพสต์แล้ว');
@@ -193,7 +264,6 @@ async function showDetail(root, id) {
     showDetail(root, r.id);
   });
 }
-
 /* ---------- กล่องข้อความ ---------- */
 
 function closeModal() { $('#modal-slot').innerHTML = ''; }
@@ -249,7 +319,7 @@ function openCompose() {
   $('#modal-slot').innerHTML = `
   <div class="modal-overlay" id="sr-ov"><div class="modal" style="max-width:520px">
     <button type="button" class="close" id="sr-x">&times;</button>
-    <h3>โพสต์แจ้งคนโกง</h3>
+    <h3>ยื่นเรื่องแจ้งคนโกง</h3>
     <p class="sub">แจ้งเฉพาะเรื่องจริงที่มีหลักฐาน ห้ามใส่ร้าย โพสต์จะขึ้นสถานะ "รอแอดมินตรวจสอบ" จนกว่าแอดมินจะยืนยัน</p>
     <form id="sr-form">
       <label for="sr-name">ชื่อคนที่โกง (ชื่อเฟซบุ๊ก / ชื่อจริง) *</label>
@@ -269,7 +339,7 @@ function openCompose() {
       <div class="au-photos" id="sr-photos"></div>
       <p class="au-fine" style="margin:4px 0 0">แนบหลักฐานได้สูงสุด ${MAX_PHOTOS} รูป เช่น สลิปโอน แชท (ควรปิดข้อมูลส่วนตัวของคุณเองก่อน)</p>
       <div class="err" id="sr-err"></div>
-      <div class="modal-actions"><button type="submit" class="btn sr-btn-red" id="sr-submit" style="flex:1">โพสต์แจ้งเตือน</button></div>
+      <div class="modal-actions"><button type="submit" class="btn sr-btn-red" id="sr-submit" style="flex:1">ยื่นเรื่อง</button></div>
     </form>
   </div></div>`;
   $('#sr-x').addEventListener('click', closeModal);
@@ -331,7 +401,7 @@ function openCompose() {
       window.go('credit/' + id);
     } catch (err) {
       errEl.textContent = err.message || 'ไม่สำเร็จ';
-      btn.disabled = false; btn.textContent = 'โพสต์แจ้งเตือน';
+      btn.disabled = false; btn.textContent = 'ยื่นเรื่อง';
     }
   });
 }
