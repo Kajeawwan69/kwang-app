@@ -544,4 +544,5 @@ window.LD_EN = {
   "ดูรูปที่ {0}": "View photo {0}",
   "ดูรูปประกอบคำตอบ": "View reply photo",
   "กดดูรูปในกระทู้ ขึ้นเป็นหน้าต่างดูรูป ปัดซ้ายขวาดูรูปถัดไปได้ และมีปุ่มปิด ไม่ค้างอีกแล้ว": "Forum photos now open in a viewer: swipe left/right between photos and close with the X button",
+  "แต่ละห้องในกระทู้มีโลโก้ของตัวเอง: ด้วงกว่างเขายาว ด้วงคีม และด้วงดอกไม้ลายแดง": "Each forum room now has its own logo: long-horned rhino beetle, stag beetle and red-striped flower beetle",
 };
