@@ -696,28 +696,32 @@ async function showProfile(id) {
       <span class="pf-row-mid"><b>${esc(a.title)}</b><small>${a.bid_count} บิด${lead}</small></span>
       <span class="pf-row-end"><b>${baht(a.current_price)}</b>${status}</span></a>`;
   };
-  let tabBody = '';
-  if (prof.tab === 'selling') tabBody = (selling || []).length ? selling.map(rowHTML).join('') : '<p class="pf-none">ยังไม่มีรายการประมูล</p>';
-  if (prof.tab === 'bidding') tabBody = bidding.length ? bidding.map(rowHTML).join('') : '<p class="pf-none">ยังไม่ได้บิดรายการไหน</p>';
-  if (prof.tab === 'spent') {
-    const total = spent.reduce((sum, a) => sum + Number(a.current_price || 0), 0);
-    const year = new Date().toLocaleDateString(window.LD_LOCALE || 'th-TH', { year: 'numeric' });
-    const dateOnly = iso => { try { return new Date(iso).toLocaleDateString(window.LD_LOCALE || 'th-TH', { day: 'numeric', month: 'short' }); } catch { return ''; } };
-    tabBody = `<div class="pf-spent-sum"><small>ปีนี้คุณซื้อด้วงไปแล้ว</small><b>${baht(total)}</b>
-        <small>จากการชนะประมูล ${spent.length} รายการ ในปี ${esc(year)}</small></div>`
-      + (spent.length ? spent.map((a, i) => `<a class="pf-row pf-spent-row" href="#auction/${a.id}">
-        <span class="pf-spent-no">${i + 1}</span>
-        <span class="pf-row-mid"><b>${esc(a.title)}</b><small>${dateOnly(a.ends_at)} · <span>ผู้ขาย</span> <span>${esc(nameOf(a.seller))}</span></small></span>
-        <span class="pf-row-end"><b>${baht(a.current_price)}</b></span></a>`).join('')
-      : '<p class="pf-none">ปีนี้ยังไม่ได้ชนะประมูลรายการไหน</p>');
-  }
-  if (prof.tab === 'reviews') tabBody = !p.twb_code ? '<p class="pf-none">ยังไม่ได้ผูกรหัส TWB จึงยังไม่มีรีวิวผู้ขาย</p>'
-    : reviews.length ? reviews.map(r => `
-      <div class="sc-review"><div class="sc-review-head"><span class="sc-review-avatar">${avatarHTML(r.rater)}</span>
-        <div class="sc-review-who"><b>${profLink(r.rater)}</b><span style="color:#9a6f00">${stars(r.rating)}</span></div>
-        <span class="sc-review-date">${fmtDate(r.created_at)}</span></div>
-        ${r.comment ? `<p class="sc-review-comment">${esc(r.comment)}</p>` : ''}</div>`).join('')
-    : '<p class="pf-none">ยังไม่มีรีวิว</p>';
+  /* สร้างเนื้อหาแท็บจากข้อมูลที่โหลดไว้แล้ว: สลับแท็บไม่ต้องโหลดหน้าใหม่ */
+  const bodyFor = tab => {
+    let tabBody = '';
+    if (tab === 'selling') tabBody = (selling || []).length ? selling.map(rowHTML).join('') : '<p class="pf-none">ยังไม่มีรายการประมูล</p>';
+    if (tab === 'bidding') tabBody = bidding.length ? bidding.map(rowHTML).join('') : '<p class="pf-none">ยังไม่ได้บิดรายการไหน</p>';
+    if (tab === 'spent') {
+      const total = spent.reduce((sum, a) => sum + Number(a.current_price || 0), 0);
+      const year = new Date().toLocaleDateString(window.LD_LOCALE || 'th-TH', { year: 'numeric' });
+      const dateOnly = iso => { try { return new Date(iso).toLocaleDateString(window.LD_LOCALE || 'th-TH', { day: 'numeric', month: 'short' }); } catch { return ''; } };
+      tabBody = `<div class="pf-spent-sum"><small>ปีนี้คุณซื้อด้วงไปแล้ว</small><b>${baht(total)}</b>
+          <small>จากการชนะประมูล ${spent.length} รายการ ในปี ${esc(year)}</small></div>`
+        + (spent.length ? spent.map((a, i) => `<a class="pf-row pf-spent-row" href="#auction/${a.id}">
+          <span class="pf-spent-no">${i + 1}</span>
+          <span class="pf-row-mid"><b>${esc(a.title)}</b><small>${dateOnly(a.ends_at)} · <span>ผู้ขาย</span> <span>${esc(nameOf(a.seller))}</span></small></span>
+          <span class="pf-row-end"><b>${baht(a.current_price)}</b></span></a>`).join('')
+        : '<p class="pf-none">ปีนี้ยังไม่ได้ชนะประมูลรายการไหน</p>');
+    }
+    if (tab === 'reviews') tabBody = !p.twb_code ? '<p class="pf-none">ยังไม่ได้ผูกรหัส TWB จึงยังไม่มีรีวิวผู้ขาย</p>'
+      : reviews.length ? reviews.map(r => `
+        <div class="sc-review"><div class="sc-review-head"><span class="sc-review-avatar">${avatarHTML(r.rater)}</span>
+          <div class="sc-review-who"><b>${profLink(r.rater)}</b><span style="color:#9a6f00">${stars(r.rating)}</span></div>
+          <span class="sc-review-date">${fmtDate(r.created_at)}</span></div>
+          ${r.comment ? `<p class="sc-review-comment">${esc(r.comment)}</p>` : ''}</div>`).join('')
+      : '<p class="pf-none">ยังไม่มีรีวิว</p>';
+    return tabBody;
+  };
 
   let twbBox = '';
   if (isMe && !p.twb_code) {
@@ -764,9 +768,18 @@ async function showProfile(id) {
     </div>
     <div class="pf-tabs" role="tablist">${tabs.map(([k, l]) =>
       `<button type="button" role="tab" aria-selected="${prof.tab === k}" class="pf-tab${prof.tab === k ? ' on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>
-    <div class="pf-list">${tabBody}</div>`;
+    <div class="pf-list">${bodyFor(prof.tab)}</div>`;
 
-  root.querySelectorAll('.pf-tab').forEach(b => b.addEventListener('click', () => { prof.tab = b.dataset.t; showProfile(id); }));
+  root.querySelectorAll('.pf-tab').forEach(b => b.addEventListener('click', () => {
+    if (prof.tab === b.dataset.t) return;
+    prof.tab = b.dataset.t;
+    root.querySelectorAll('.pf-tab').forEach(t => {
+      const on = t === b;
+      t.classList.toggle('on', on);
+      t.setAttribute('aria-selected', String(on));
+    });
+    root.querySelector('.pf-list').innerHTML = bodyFor(prof.tab);
+  }));
   const back = $('#pf-back');
   if (back) back.addEventListener('click', () => (history.length > 1 ? history.back() : window.go('auction')));
   const edit = $('#pf-edit'); if (edit) edit.addEventListener('click', () => window.openProfileModal());
