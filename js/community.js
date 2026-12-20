@@ -241,7 +241,7 @@ function openAuthModal(mode) {
 function closeModal() { $('#modal-slot').innerHTML = ''; }
 
 /* อัปโหลดรูปไป Cloudflare R2 ผ่าน /api/upload (functions/api/upload.js) คืนลิงก์ img.liangduang.com หรือ null
-   kind: 'auction' (ค่าเริ่มต้น ต้องมีรหัส TWB) หรือ 'avatar' (รูปโปรไฟล์) */
+   kind: 'auction' (ค่าเริ่มต้น ต้องมีรหัส TWB), 'avatar' (รูปโปรไฟล์) หรือ 'forum' (รูปในกระทู้) */
 const R2_BASE = 'https://img.liangduang.com/';
 async function uploadR2(blob, name, kind = 'auction') {
   const { data } = await sb.auth.getSession();
@@ -584,7 +584,7 @@ function renderModal() {
   });
 }
 
-const TABS = ['auction', 'profile', 'credit', 'feedback'];
+const TABS = ['auction', 'forum', 'profile', 'credit', 'feedback'];
 
 function switchTab(tab, arg = null) {
   if (!TABS.includes(tab)) tab = 'auction';
