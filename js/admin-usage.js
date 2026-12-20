@@ -96,7 +96,7 @@
         <button type="submit" class="btn primary">บันทึก</button>
         <a class="us-link" href="${SUPABASE_URL}" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out"></i>เปิด Supabase</a>
       </form>
-      <div class="us-form" id="us-r2">
+      <div class="us-form" id="us-r2" style="display:none">
         <div class="us-form-t">ย้ายรูปเดิมไป Cloudflare R2
           <small id="us-r2-msg">รูปประมูลและรูปโปรไฟล์ที่ยังเก็บบน Supabase จะย้ายไป R2 ลดตัวเลขโหลดรูปของ Supabase (ไฟล์เดิมไม่ถูกลบ)</small></div>
         <button type="button" class="btn" id="us-r2-btn"><i class="ph ph-cloud-arrow-up"></i>ย้ายรูปไป R2</button>
@@ -114,6 +114,13 @@
       btn.disabled = false;
       if (error) { e.target.querySelector('.us-form-t small').textContent = 'บันทึกไม่สำเร็จ: ' + error.message; return; }
       render(el);
+    });
+
+    /* ปุ่มย้ายรูปไป R2 แสดงเฉพาะตอนที่ยังมีรูปค้างบน Supabase (เช่น ตอน R2 มีปัญหาแล้วระบบสำรองไปเก็บที่ Supabase) */
+    sb.rpc('admin_storage_image_urls').then(({ data, error }) => {
+      if (error || !Array.isArray(data) || !data.length) return;
+      el.querySelector("#us-r2").style.display = "";
+      el.querySelector('#us-r2-msg').textContent = `มีรูปค้างบน Supabase ${data.length} รูป กดย้ายไป R2 เพื่อลดตัวเลขโหลดรูปของ Supabase (ไฟล์เดิมไม่ถูกลบ)`;
     });
 
     el.querySelector('#us-r2-btn').addEventListener('click', async e => {
