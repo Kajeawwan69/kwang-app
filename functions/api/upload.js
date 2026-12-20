@@ -1,6 +1,7 @@
 /* ตัวรับอัปโหลดรูป -> Cloudflare R2 (Cloudflare Pages Function: POST /api/upload)
    - รูปประมูล (ค่าเริ่มต้น): เช็คว่าคนอัปโหลดล็อกอินแล้ว (ถาม Supabase ด้วย token ของเขา) และมีรหัส TWB (คนที่ลงประมูลได้เท่านั้น)
    - รูปโปรไฟล์ (header X-Kind: avatar): สมาชิกที่ล็อกอินทุกคน เก็บไว้แค่ 2 รูปล่าสุดต่อคน
+   - รูปในกระทู้ (header X-Kind: forum): สมาชิกที่ล็อกอินทุกคน ไม่เกิน FORUM_DAILY_LIMIT รูปต่อวัน
    - รับเฉพาะรูป webp / jpeg ไม่เกิน 1.5 MB (หน้าเว็บย่อรูปก่อนส่งอยู่แล้ว ปกติไม่ถึง 300 KB)
    - เก็บที่ R2 bucket ที่ผูกไว้ชื่อ IMAGES แล้วส่งลิงก์ https://img.liangduang.com/... กลับไป
    ตั้งค่าใน Cloudflare: Pages > kwang-app > Settings > Bindings > R2 bucket: ชื่อตัวแปร IMAGES */
@@ -11,6 +12,7 @@ const PUBLIC_BASE = 'https://img.liangduang.com';
 const MAX_BYTES = 1.5 * 1024 * 1024;
 const AVATAR_MAX_BYTES = 512 * 1024;   // รูปโปรไฟล์ย่อเหลือ 400px อยู่แล้ว ปกติไม่ถึง 60 KB
 const AVATAR_DAILY_LIMIT = 20;
+const FORUM_DAILY_LIMIT = 30;  // ตั้งกระทู้ได้กระทู้ละ 4 รูป + รูปในคำตอบ
 const DAILY_LIMIT = 120; // ต่อคนต่อ 24 ชม. (ลงได้ราว 20 รายการ รายการละ 6 รูป) กันคนอัปโหลดรัวจนเปลืองพื้นที่
 const TYPES = { 'image/webp': 'webp', 'image/jpeg': 'jpg' };
 
@@ -37,14 +39,16 @@ export async function onRequestPost({ request, env }) {
   const user = await who.json().catch(() => null);
   if (!user || !/^[0-9a-f-]{36}$/.test(user.id || '')) return json({ error: 'กรุณาเข้าสู่ระบบก่อน' }, 401);
 
-  const avatar = (request.headers.get('X-Kind') || '').toLowerCase() === 'avatar';
-  const folder = `${avatar ? 'avatars' : 'auction-images'}/${user.id}/`;
+  const kind = (request.headers.get('X-Kind') || '').toLowerCase();
+  const avatar = kind === 'avatar';
+  const forum = kind === 'forum';
+  const folder = `${avatar ? 'avatars' : forum ? 'forum-images' : 'auction-images'}/${user.id}/`;
   // จำกัดจำนวนอัปโหลดต่อวัน: ชื่อไฟล์ขึ้นต้นด้วยเวลา จึงนับไฟล์ของคนนี้ที่ใหม่กว่า 24 ชม. ได้ตรงๆ
-  const limit = avatar ? AVATAR_DAILY_LIMIT : DAILY_LIMIT;
+  const limit = avatar ? AVATAR_DAILY_LIMIT : forum ? FORUM_DAILY_LIMIT : DAILY_LIMIT;
   const recent = await env.IMAGES.list({ prefix: folder, startAfter: folder + (Date.now() - 86400000), limit });
   if (recent.objects.length >= limit) return json({ error: 'วันนี้อัปโหลดรูปครบจำนวนแล้ว ลองใหม่พรุ่งนี้' }, 429);
 
-  if (!avatar) {
+  if (!avatar && !forum) {
     const pr = await fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${user.id}&select=twb_code`, {
       headers: { Authorization: auth, apikey: supabaseKey },
     });
