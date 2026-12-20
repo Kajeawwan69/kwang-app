@@ -134,7 +134,7 @@ async function showHome() {
         const s = stats[k];
         return `<a class="fr-room" href="#forum/${k}">
           <img class="fr-room-ic" src="img/forum/${k}.webp" alt="" width="72" height="72">
-          <span class="fr-room-mid"><b>${r.name}</b><small>${r.desc}</small></span>
+          <span class="fr-room-mid"><b>${r.name}</b></span>
           <span class="fr-room-n"><b>${s ? s.threads : 0}</b><small>กระทู้</small></span>
         </a>`;
       }).join('')}
