@@ -540,4 +540,8 @@ window.LD_EN = {
   "โพสต์แจ้งเตือนแล้ว": "Alert posted",
   "ลบโพสต์แล้ว": "Post deleted",
   "ไม่พบโพสต์นี้ อาจถูกลบไปแล้ว": "Post not found. It may have been deleted.",
+  "ดูรูป": "Photo viewer",
+  "ดูรูปที่ {0}": "View photo {0}",
+  "ดูรูปประกอบคำตอบ": "View reply photo",
+  "กดดูรูปในกระทู้ ขึ้นเป็นหน้าต่างดูรูป ปัดซ้ายขวาดูรูปถัดไปได้ และมีปุ่มปิด ไม่ค้างอีกแล้ว": "Forum photos now open in a viewer: swipe left/right between photos and close with the X button",
 };
