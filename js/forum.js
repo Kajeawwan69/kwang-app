@@ -98,7 +98,7 @@ function rowHTML(t, showRoom) {
 
 const head = (eyebrow, title, newBtn = true, logo = '') => `
   <div class="au-head">
-    ${logo ? `<img class="fr-head-logo" src="img/forum/${logo}.svg" alt="" width="64" height="64">` : ''}
+    ${logo ? `<img class="fr-head-logo" src="img/forum/${logo}.webp" alt="" width="72" height="72">` : ''}
     <div><div class="au-eyebrow">${eyebrow}</div><h1 class="au-h1">${title}</h1></div>
     ${newBtn ? '<button type="button" class="btn au-gold" id="fr-new"><i class="ph ph-plus"></i>ตั้งกระทู้</button>' : ''}
   </div>`;
@@ -133,7 +133,7 @@ async function showHome() {
       ${Object.entries(ROOMS).map(([k, r]) => {
         const s = stats[k];
         return `<a class="fr-room" href="#forum/${k}">
-          <img class="fr-room-ic" src="img/forum/${k}.svg" alt="" width="64" height="64">
+          <img class="fr-room-ic" src="img/forum/${k}.webp" alt="" width="72" height="72">
           <span class="fr-room-mid"><b>${r.name}</b><small>${r.desc}</small></span>
           <span class="fr-room-n"><b>${s ? s.threads : 0}</b><small>กระทู้</small></span>
         </a>`;
