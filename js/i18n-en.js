@@ -425,6 +425,8 @@ window.LD_EN = {
   "เช็คกับชีตไม่ได้": "Couldn't check the sheet",
   "เช็คกับชีตไม่สำเร็จ ลองเปิดแผงนี้ใหม่": "Sheet check failed. Try reopening this panel.",
   "ไม่พบเบอร์นี้ในชีต": "Phone number not found in the sheet",
+  "รหัสนี้ผูกไปแล้ว": "This code is already linked",
+  "มีคนขอรหัสนี้พร้อมกัน {0} คน": "{0} people are requesting this code",
   "ไม่พบทั้งรหัสและเบอร์นี้ในชีต": "Neither the code nor the phone is in the sheet",
   "เช็คกับรายชื่อใน Google Sheet ว่ารหัสและเบอร์โทรตรงกัน ก่อนกดอนุมัติ": "Check the Google Sheet that the code and phone match before approving",
   "ยังไม่มีรหัส": "No code yet",

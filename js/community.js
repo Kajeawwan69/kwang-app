@@ -375,6 +375,11 @@ const normCode = c => {
   const m = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').match(/^([A-Z]*)0*(\d+)$/);
   return m ? m[1] + m[2] : String(c || '').toUpperCase().trim();
 };
+/* รูปแบบมาตรฐานของรหัส: เลขอย่างน้อย 3 หลัก ไม่มี 0 นำหน้าเกินนั้น  TWB0123 → TWB123, TWB7 → TWB007, TWB012 คงเดิม */
+const canonCode = c => {
+  const m = String(c || '').toUpperCase().trim().match(/^([A-Z]+)[-\s]*0*(\d+)$/);
+  return m ? m[1] + m[2].padStart(3, '0') : String(c || '').toUpperCase().trim();
+};
 const normName = s => String(s || '').toLowerCase().replace(/^(นาย|นางสาว|นาง|น\.ส\.)\s*/, '').replace(/[^a-z0-9\u0E00-\u0E7F]/g, '');
 const nameHint = (mine, sheet) => {
   const a = mine.split('|').map(normName).filter(x => x.length >= 3);
@@ -392,7 +397,15 @@ async function sheetSellers() {
 async function checkOneTwb(el) {
   const code = el.dataset.code, phone = el.dataset.phone, mine = el.dataset.name;
   const want = normCode(code);
-  const set = (cls, html, rank) => { el.className = 'twb-check ' + cls; el.innerHTML = html; el.closest('.admin-req').dataset.rank = rank; };
+  /* รหัสนี้ผูกกับสมาชิกคนอื่นไปแล้ว หรือมีคนอื่นขอรหัสเดียวกันอยู่ ให้เตือนไว้บนสุดเสมอ */
+  const alerts = [];
+  if (el.dataset.linked) alerts.push(`<div class="twb-taken"><i class="ph-fill ph-warning-octagon"></i><span><b>รหัสนี้ผูกไปแล้ว</b> กับ ${el.dataset.linked}</span></div>`);
+  if (+el.dataset.dupes > 0) alerts.push(`<div class="twb-taken"><i class="ph-fill ph-users"></i><span>มีคนขอรหัสนี้พร้อมกัน ${1 + +el.dataset.dupes} คน</span></div>`);
+  const set = (cls, html, rank) => {
+    el.className = 'twb-check ' + (el.dataset.linked ? 'bad' : cls);
+    el.innerHTML = alerts.length ? `<div class="twb-stack">${alerts.join('')}<div class="twb-row">${html}</div></div>` : html;
+    el.closest('.admin-req').dataset.rank = el.dataset.linked ? 4 : rank;
+  };
   if (!window.SELLER_API_URL) { set('warn', '<i class="ph-fill ph-warning"></i>เช็คกับชีตไม่ได้', 2); return; }
   try {
     const [res, sellers] = await Promise.all([
@@ -435,6 +448,13 @@ function renderAdminBody(members) {
   const isAdmin = state.profile.role === 'admin';
   const pending = members.filter(m => m.twb_requested);
   const linked = members.filter(m => m.twb_code).length;
+  /* ใครถือรหัสไหนอยู่ (เทียบแบบตัด 0 นำหน้า ให้ TWB0123 ชนกับ TWB123) */
+  const owners = {};
+  members.filter(m => m.twb_code).forEach(m => { (owners[normCode(m.twb_code)] ||= []).push(m); });
+  const reqCount = {};
+  pending.forEach(m => { const k = normCode(m.twb_requested); reqCount[k] = (reqCount[k] || 0) + 1; });
+  const ownerText = m => (owners[normCode(m.twb_requested)] || []).filter(o => o.id !== m.id)
+    .map(o => `<b>${esc(o.display_name || o.username)}</b> (${esc(o.twb_code)})`).join(', ');
   body.innerHTML = `
     <p class="sub">สมาชิกทั้งหมด ${members.length} คน · ผูกรหัส TWB แล้ว ${linked} คน</p>
     ${pending.length ? `
@@ -446,10 +466,12 @@ function renderAdminBody(members) {
           <span style="flex:1;min-width:180px"><b>${esc(m.display_name || m.username)}</b>
             <span style="color:var(--text-3)"> · ${esc(m.page_name || '-')}</span>
             ${/^https:\/\//i.test(m.facebook_url || '') ? ` · <a href="${esc(m.facebook_url)}" target="_blank" rel="noopener">Facebook</a>` : ''}<br>
-            ขอผูก <b>${esc(m.twb_requested)}</b> · เบอร์ <b>${esc(m.twb_phone || '-')}</b></span>
+            ขอผูก <b>${esc(canonCode(m.twb_requested))}</b>${canonCode(m.twb_requested) !== m.twb_requested ? ` <span style="color:var(--text-3)">(กรอกมาเป็น ${esc(m.twb_requested)})</span>` : ''} · เบอร์ <b>${esc(m.twb_phone || '-')}</b></span>
           <div class="twb-check" data-code="${esc(m.twb_requested)}" data-phone="${esc(m.twb_phone || '')}"
+            data-linked="${esc(ownerText(m))}" data-dupes="${reqCount[normCode(m.twb_requested)] - 1}"
             data-name="${esc([m.display_name, m.username, m.page_name].filter(Boolean).join('|'))}"><i class="ph ph-spinner"></i>กำลังเช็คกับชีต...</div>
-          <button type="button" class="btn primary twb-approve" data-id="${m.id}" data-code="${esc(m.twb_requested)}">อนุมัติ</button>
+          <button type="button" class="btn primary twb-approve" data-id="${m.id}" data-code="${esc(canonCode(m.twb_requested))}"
+            data-taken="${ownerText(m) ? '1' : ''}">อนุมัติ</button>
           <button type="button" class="btn ghost twb-reject" data-id="${m.id}">ปฏิเสธ</button>
         </div>`).join('')}
     </div>` : ''}
@@ -479,8 +501,10 @@ function renderAdminBody(members) {
     toast(msg);
     loadAdminData();
   };
-  body.querySelectorAll('.twb-approve').forEach(btn => btn.addEventListener('click', () =>
-    setCode(btn, btn.dataset.id, btn.dataset.code, `ผูกรหัส ${btn.dataset.code} แล้ว`)));
+  body.querySelectorAll('.twb-approve').forEach(btn => btn.addEventListener('click', () => {
+    if (btn.dataset.taken && !window.confirm(`รหัส ${btn.dataset.code} ผูกกับสมาชิกคนอื่นไปแล้ว ยังจะอนุมัติให้คนนี้อีกคนไหม?`)) return;
+    setCode(btn, btn.dataset.id, btn.dataset.code, `ผูกรหัส ${btn.dataset.code} แล้ว`);
+  }));
   body.querySelectorAll('.twb-reject').forEach(btn => btn.addEventListener('click', () =>
     setCode(btn, btn.dataset.id, null, 'ปฏิเสธคำขอแล้ว')));
   body.querySelectorAll('.twb-unlink').forEach(btn => btn.addEventListener('click', () => {
