@@ -657,6 +657,17 @@ async function showProfile(id) {
     const { data } = await sb.from('auctions').select('*').in('id', ids).order('ends_at', { ascending: true });
     bidding = data || [];
   }
+  /* ยอดซื้อปีนี้ (เฉพาะโปรไฟล์ตัวเอง): รายการที่ปิดแล้วและเราเป็นผู้ชนะ ตั้งแต่ 1 ม.ค. ปีนี้ (เวลาในเครื่อง) */
+  let spent = [];
+  if (isMe) {
+    const yearStart = new Date(new Date().getFullYear(), 0, 1).toISOString();
+    const { data } = await sb.from('auctions')
+      .select(`id, title, category, current_price, bid_count, ends_at, ${SELLER_SELECT}`)
+      .eq('leader_id', p.id).eq('cancelled', false).gt('bid_count', 0)
+      .gte('ends_at', yearStart).lte('ends_at', new Date().toISOString())
+      .order('ends_at', { ascending: false }).limit(500);
+    spent = data || [];
+  }
   let reviews = [];
   if (p.twb_code) {
     const { data } = await sb.from('seller_reviews')
@@ -670,6 +681,7 @@ async function showProfile(id) {
   const tabs = [['selling', 'ประมูลที่ลง']];
   if (isMe) tabs.push(['bidding', 'ที่ฉันบิด']);
   tabs.push(['reviews', 'รีวิวที่ได้รับ']);
+  if (isMe) tabs.push(['spent', 'ปีนี้คุณซื้อด้วงไปแล้วกี่บาท']);
   if (!tabs.some(t => t[0] === prof.tab)) prof.tab = 'selling';
 
   const rowHTML = a => {
@@ -687,6 +699,18 @@ async function showProfile(id) {
   let tabBody = '';
   if (prof.tab === 'selling') tabBody = (selling || []).length ? selling.map(rowHTML).join('') : '<p class="pf-none">ยังไม่มีรายการประมูล</p>';
   if (prof.tab === 'bidding') tabBody = bidding.length ? bidding.map(rowHTML).join('') : '<p class="pf-none">ยังไม่ได้บิดรายการไหน</p>';
+  if (prof.tab === 'spent') {
+    const total = spent.reduce((sum, a) => sum + Number(a.current_price || 0), 0);
+    const year = new Date().toLocaleDateString(window.LD_LOCALE || 'th-TH', { year: 'numeric' });
+    const dateOnly = iso => { try { return new Date(iso).toLocaleDateString(window.LD_LOCALE || 'th-TH', { day: 'numeric', month: 'short' }); } catch { return ''; } };
+    tabBody = `<div class="pf-spent-sum"><small>ปีนี้คุณซื้อด้วงไปแล้ว</small><b>${baht(total)}</b>
+        <small>จากการชนะประมูล ${spent.length} รายการ ในปี ${esc(year)}</small></div>`
+      + (spent.length ? spent.map((a, i) => `<a class="pf-row pf-spent-row" href="#auction/${a.id}">
+        <span class="pf-spent-no">${i + 1}</span>
+        <span class="pf-row-mid"><b>${esc(a.title)}</b><small>${dateOnly(a.ends_at)} · <span>ผู้ขาย</span> <span>${esc(nameOf(a.seller))}</span></small></span>
+        <span class="pf-row-end"><b>${baht(a.current_price)}</b></span></a>`).join('')
+      : '<p class="pf-none">ปีนี้ยังไม่ได้ชนะประมูลรายการไหน</p>');
+  }
   if (prof.tab === 'reviews') tabBody = !p.twb_code ? '<p class="pf-none">ยังไม่ได้ผูกรหัส TWB จึงยังไม่มีรีวิวผู้ขาย</p>'
     : reviews.length ? reviews.map(r => `
       <div class="sc-review"><div class="sc-review-head"><span class="sc-review-avatar">${avatarHTML(r.rater)}</span>
