@@ -590,7 +590,7 @@ function renderModal() {
   });
 }
 
-const TABS = ['auction', 'forum', 'profile', 'credit', 'feedback'];
+const TABS = ['auction', 'forum', 'profile', 'credit', 'feedback', 'suspects'];
 
 function switchTab(tab, arg = null) {
   if (!TABS.includes(tab)) tab = 'auction';

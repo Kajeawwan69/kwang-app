@@ -759,12 +759,13 @@ async function showProfile(id) {
           <button type="button" class="btn primary" id="pf-share"><i class="ph ph-link"></i>แชร์โปรไฟล์</button>
         </div>
         ${isMe ? `<div class="pm-actions pf-acc">
-          ${['admin', 'moderator'].includes(mine.role) ? '<button type="button" class="pm-act" id="pf-admin"><i class="ph-fill ph-shield-check"></i>แผงควบคุมผู้ดูแล</button>' : ''}
+          ${['admin', 'moderator'].includes(mine.role) ? '<button type="button" class="pm-act" id="pf-admin"><i class="ph-fill ph-shield-check"></i>แผงควบคุมผู้ดูแล</button><button type="button" class="pm-act" id="pf-suspects"><i class="ph-fill ph-user-focus"></i>ผู้ที่น่าสงสัย</button>' : ''}
           <button type="button" class="pm-act danger" id="pf-logout"><i class="ph ph-sign-out"></i>ออกจากระบบ</button>
         </div>` : ''}
       </div>
     </section>
     ${twbBox}
+    ${isMe ? '' : '<div id="pf-mod"></div>'}
     ${isMe && ['admin', 'moderator'].includes(mine.role) ? '<section class="pf-usage" id="pf-usage"></section>' : ''}
     <div class="pf-stats">
       <div class="dark"><small>คะแนนผู้ขาย</small><b>${avg}${rating ? ' <span>★</span>' : ''}</b><small>${rating ? `จาก ${rating.review_count} รีวิว` : 'ยังไม่มีรีวิว'}</small></div>
@@ -791,6 +792,8 @@ async function showProfile(id) {
   const edit = $('#pf-edit'); if (edit) edit.addEventListener('click', () => window.openProfileModal());
   const out = $('#pf-logout'); if (out) out.addEventListener('click', () => window.ldLogout && window.ldLogout());
   const adm = $('#pf-admin'); if (adm) adm.addEventListener('click', () => window.ldOpenAdmin && window.ldOpenAdmin());
+  const sus = $('#pf-suspects'); if (sus) sus.addEventListener('click', () => window.go('suspects'));
+  const mod = $('#pf-mod'); if (mod && window.ldModBox) window.ldModBox(mod, p);
   const usage = $('#pf-usage'); if (usage && window.ldUsageCard) window.ldUsageCard(usage);
   $('#pf-share').addEventListener('click', async () => {
     const url = `${location.origin}${location.pathname}#profile/${p.id}`;
