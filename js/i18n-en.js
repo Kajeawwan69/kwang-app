@@ -543,6 +543,7 @@ window.LD_EN = {
   "ดูรูป": "Photo viewer",
   "ดูรูปที่ {0}": "View photo {0}",
   "ดูรูปประกอบคำตอบ": "View reply photo",
+  "แก้แถบเมนูล่างบน iPhone ที่หลุดขึ้นมาค้างกลางจอ": "Fixed the bottom menu on iPhone drifting up and getting stuck mid-screen",
   "กดดูรูปในกระทู้ ขึ้นเป็นหน้าต่างดูรูป ปัดซ้ายขวาดูรูปถัดไปได้ และมีปุ่มปิด ไม่ค้างอีกแล้ว": "Forum photos now open in a viewer: swipe left/right between photos and close with the X button",
   "แต่ละห้องในกระทู้มีโลโก้ของตัวเอง: ด้วงกว่าง ด้วงคีม และด้วงดอกไม้": "Each forum room now has its own logo: rhino, stag and flower beetle",
 };

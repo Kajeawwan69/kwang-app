@@ -608,11 +608,23 @@ function switchTab(tab, arg = null) {
   window.dispatchEvent(new CustomEvent('tab-shown', { detail: { tab, arg } }));
 }
 
+/* จอมือถือเลื่อนใน .world-content ส่วนจอใหญ่เลื่อนทั้งหน้า (ดู CSS ใน community.html) */
+const mobileShell = window.matchMedia('(max-width:899px)');
+window.ldScroller = () => mobileShell.matches ? $('.world-content') : document.scrollingElement;
+
+/* iOS ดันทั้งหน้าขึ้นตอนเปิดคีย์บอร์ด แล้วบางครั้งไม่ดันกลับ จึงดึงกลับเองหลังพิมพ์เสร็จ */
+document.addEventListener('focusout', () => setTimeout(() => {
+  const vv = window.visualViewport;
+  if (!mobileShell.matches || (vv && vv.scale > 1.01)) return;
+  if (document.activeElement && document.activeElement.matches('input,textarea,select,[contenteditable]')) return;
+  if (window.scrollY || (vv && vv.offsetTop > 1)) window.scrollTo(0, 0);
+}, 150));
+
 /* ลิงก์แบบ #auction/<id>, #profile/<id>, #credit แชร์ลงกลุ่ม Facebook ได้ */
 function route() {
   const [tab, arg] = decodeURIComponent(location.hash.replace(/^#/, '')).split('/');
   switchTab(tab || 'auction', arg || null);
-  window.scrollTo(0, 0);
+  window.ldScroller().scrollTo(0, 0);
 }
 window.go = hash => {
   if (location.hash === '#' + hash) route(); else location.hash = hash;

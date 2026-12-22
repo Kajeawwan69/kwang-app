@@ -70,8 +70,17 @@ main{padding:24px 0 64px}
 .tab.active{color:var(--copper-deep);border-bottom-color:var(--copper)}
 
 @media(max-width:899px){
-  body{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
-  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;gap:0;overflow-x:visible;
+  /* มือถือ: ตัวหน้าเว็บไม่เลื่อน เลื่อนเฉพาะ .world-content แล้ววางแถบเมนูต่อท้ายตามปกติ
+     อย่ากลับไปใช้ position:fixed เพราะ iOS 26 มีบั๊กทำให้แถบหลุดไปค้างกลางจอ (WebKit 297779) */
+  html,body{height:100%;overflow:hidden}
+  body{display:flex;flex-direction:column;height:100dvh}
+  .topnav{position:relative;flex:none}
+  .world-shell{flex:1;min-height:0;width:100%;max-width:none;padding:0;display:flex;flex-direction:column}
+  .world-side{order:2;flex:none;position:relative;z-index:30}
+  .world-side .world-title{display:none}
+  .world-content{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+    padding:0 max(20px,calc((100% - 760px) / 2))}
+  .tabs{gap:0;overflow-x:visible;
     background:linear-gradient(180deg,var(--forest-light),var(--forest-deep));border-top:1px solid rgba(255,255,255,.08);
     box-shadow:0 -6px 18px rgba(16,22,15,.25);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
   .tab{flex:1;flex-direction:column;gap:2px;background:none;border:none;border-radius:10px;
@@ -83,6 +92,7 @@ main{padding:24px 0 64px}
 }
 
 @media(min-width:900px){
+  .world-title-m{display:none}
   .wrap{max-width:none;padding:0 28px}
   .world-shell{max-width:none;padding:0;display:grid;grid-template-columns:230px 1fr;gap:0;align-items:start}
   .world-side{position:sticky;top:0;height:100dvh;padding:28px 18px;border-right:1px solid var(--border)}
@@ -1106,6 +1116,7 @@ a.fr-who:hover{text-decoration:underline}
   </aside>
 
   <div class="world-content">
+    <div class="world-title world-title-m"><i class="ph-fill ph-seal-check"></i>LIANGDUANG</div>
     <main id="pane-auction">
       <div id="auction-root"></div>
     </main>
