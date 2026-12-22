@@ -442,6 +442,7 @@ button.mb-tile:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(16,22
 .pm-act.danger:hover{background:#fbe4e0;border-color:#e9a99f}
 .pf-acc{width:100%;margin:16px 0 0;padding-top:14px;border-top:1px solid var(--border)}
 .pf-acc .pm-act{flex:1 1 0;max-width:230px}
+@media (max-width:560px){.pf-acc .pm-act{flex:1 1 auto;max-width:none}}
 .pf-usage{background:var(--surface);border:1px solid var(--border);border-radius:22px;padding:20px 22px;margin:16px 0;box-shadow:0 6px 24px rgba(20,40,28,.05)}
 .us-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .us-head h3{display:flex;align-items:center;gap:8px;margin:0;font-size:17px}
@@ -1092,6 +1093,50 @@ a.fr-who:hover{text-decoration:underline}
 .sr-appeal p{margin:0 0 12px;font-size:13.5px;color:var(--text-2);line-height:1.65}
 .sr-admin{margin-top:14px}
 @media (max-width:560px){.sr-fields{grid-template-columns:1fr}.sr-case-grid{grid-template-columns:1fr 1fr}.sr-case-grid>div:last-child{grid-column:1/-1}}
+/* ผู้ที่น่าสงสัย + ระงับบัญชี */
+.sp-intro{margin:0 0 16px;color:var(--text-2);font-size:14.5px;line-height:1.6;max-width:65ch}
+#suspects-root{max-width:760px}
+.sp-card{background:var(--surface);border:1px solid var(--card-border);border-radius:18px;padding:16px 18px;margin-bottom:12px}
+.sp-head{display:flex;align-items:center;gap:12px}
+.sp-av{width:44px;height:44px;border-radius:50%;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:var(--surface-2);color:var(--leaf-deep);font-weight:600}
+.sp-av img{width:100%;height:100%;object-fit:cover}
+.sp-who{flex:1;min-width:0}
+.sp-who a{display:block;font-weight:600;font-size:16px;color:var(--text);overflow-wrap:anywhere}
+.sp-who small{font-size:13px;color:var(--text-3)}
+.sp-badge{flex-shrink:0;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:100px;background:#fff4d6;color:#7a5a00}
+.sp-badge-high{background:#b3261e;color:#fff}
+.sp-badge-off{background:#2b2f2c;color:#fff}
+.sp-sig{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:7px}
+.sp-sig li{display:flex;gap:9px;align-items:flex-start;font-size:14.5px;line-height:1.5}
+.sp-sig li span{min-width:0;overflow-wrap:anywhere}
+.sp-sig i{font-size:17px;margin-top:2px;color:#b3261e;flex-shrink:0}
+.sp-sig a{color:#b3261e;text-decoration:underline}
+.sp-sig q{color:var(--text-3)}
+.sp-reason{margin-top:14px;padding:11px 14px;border-radius:12px;background:var(--surface-2);font-size:14px}
+.sp-reason p{margin:2px 0;overflow-wrap:anywhere}
+.sp-reason small{color:var(--text-3);font-size:12.5px}
+.sp-facts{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:12px;font-size:13px;color:var(--text-3)}
+.sp-facts .sp-live{color:#b3261e;font-weight:600}
+.sp-facts .sp-ok{color:#1f7a45;font-weight:600}
+.sp-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.sp-acts .btn{font-size:14px;padding:9px 14px}
+.sp-why{width:100%;border:1px solid var(--border);border-radius:10px;padding:10px 12px;font:inherit;font-size:16px;box-sizing:border-box}
+.modal .sp-check{display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--surface-2);cursor:pointer}
+.modal .sp-check input{width:20px;height:20px;margin:1px 0 0;flex-shrink:0;accent-color:#b3261e}
+.sp-check b{display:block;font-size:14px;font-weight:600;color:var(--text)}
+.sp-check small{display:block;font-size:12.5px;font-weight:400;color:var(--text-3);line-height:1.5}
+.sp-mod{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-radius:18px;margin-bottom:16px;background:var(--surface);border:1px solid var(--card-border)}
+.sp-mod.on{background:#fbeceb;border-color:#f0cfcc}
+.sp-mod>i{font-size:22px;color:#b3261e}
+.sp-mod>span{flex:1 1 180px;min-width:0}
+.sp-mod b{display:block;font-weight:600;font-size:14.5px}
+.sp-mod small{color:var(--text-3);font-size:13px;overflow-wrap:anywhere}
+.sp-banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 0;padding:13px 16px;border-radius:14px;background:#b3261e;color:#fff}
+.sp-banner>i{font-size:22px}
+.sp-banner>span{flex:1 1 200px;min-width:0}
+.sp-banner b{display:block;font-weight:600}
+.sp-banner small{font-size:13.5px;overflow-wrap:anywhere}
+.sp-banner a{color:#fff;font-weight:600;text-decoration:underline;padding:6px 0}
 </style>
 </head>
 <body>
@@ -1128,6 +1173,7 @@ a.fr-who:hover{text-decoration:underline}
     </main>
 
     <main id="pane-feedback" style="display:none"><div id="feedback-root" class="fb-wrap"></div></main>
+    <main id="pane-suspects" style="display:none"><div id="suspects-root"></div></main>
     <main id="pane-credit" style="display:none">
       <div id="credit-root"></div>
     </main>
@@ -1145,6 +1191,7 @@ a.fr-who:hover{text-decoration:underline}
 <script src="js/changelog.js"></script>
 <script src="js/feedback.js"></script>
 <script src="js/forum.js"></script>
+<script src="js/suspects.js"></script>
 <script src="js/notice.js"></script>
 </body>
 </html>
