@@ -45,11 +45,16 @@ function clDate(d) {
 function changelogHTML() {
   const log = window.LD_CHANGELOG || [];
   if (!log.length) return '';
-  const block = (c, open) => `
-    <details class="cl-ver"${open ? ' open' : ''}>
-      <summary><b>เวอร์ชัน ${esc(c.v)}</b><span>${esc(clDate(c.date))}</span>${open ? '<em>ล่าสุด</em>' : ''}</summary>
+  const block = (c, latest) => {
+    const head = `<b>เวอร์ชัน ${esc(c.v)}</b><span>${esc(clDate(c.date))}</span>${latest ? '<em>ล่าสุด</em>' : ''}`;
+    // ไม่มีรายละเอียด: แสดงแค่หัวเวอร์ชัน กดเปิดไม่ได้
+    if (!c.items.length) return `<div class="cl-ver"><div class="cl-head">${head}</div></div>`;
+    return `
+    <details class="cl-ver"${latest ? ' open' : ''}>
+      <summary>${head}</summary>
       <ul>${c.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
     </details>`;
+  };
   return `<h2 class="fb-h2"><i class="ph-fill ph-sparkle"></i> อัปเดตเว็บ</h2>
     <div class="cl-list">${log.map((c, i) => block(c, i === 0)).join('')}</div>`;
 }
