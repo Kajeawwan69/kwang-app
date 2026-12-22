@@ -364,7 +364,7 @@ function bindThread() {
     const seen = new Set(view.replies.map(r => r.id));
     view.replies.push(...(data || []).filter(r => !seen.has(r.id)));
     view.done = (data || []).length < REPLY_PAGE;
-    const y = window.scrollY; renderThread(); window.scrollTo(0, y);
+    const sc = window.ldScroller(), y = sc.scrollTop; renderThread(); sc.scrollTo(0, y);
   });
 
   const form = $('#fr-reply-form');
