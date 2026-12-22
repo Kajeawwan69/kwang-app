@@ -584,7 +584,6 @@ window.LD_EN = {
   "มีบิดในประมูลที่ยังเปิดอยู่ {0} ครั้ง": "{0} bids on live auctions",
   "ย้ายไปแท็บตรวจแล้ว": "Moved to Reviewed",
   "ย้ายกลับไปรอตรวจแล้ว": "Moved back to review",
-  "คนนี้จะบิด ลงประมูล ตั้งกระทู้ ตอบ และรีวิวไม่ได้ แต่ยังเข้าเว็บและส่งข้อความถึงแอดมินได้ ปลดระงับได้ทุกเมื่อ": "They won't be able to bid, list auctions, post, reply or review, but can still browse and message the admin. You can lift this any time.",
   "เหตุผล (เจ้าของบัญชีจะเห็นข้อความนี้)": "Reason (the account owner will see this)",
   "ลบบิด {0} ครั้งในประมูลที่ยังเปิดอยู่": "Remove {0} bids on live auctions",
   "ราคาและผู้นำจะย้อนกลับตามบิดที่เหลือ บิดที่ลบแล้วจะไม่กลับมาเมื่อปลดระงับ": "Price and leader roll back to the remaining bids. Removed bids don't come back if you lift the suspension.",
@@ -603,4 +602,8 @@ window.LD_EN = {
   "บิดล่าสุด": "Last bid",
   "รหัส": "Code",
   "แอดมินระงับบัญชีที่ป่วนประมูลหรือหลอกลวงได้แล้ว บัญชีที่ถูกระงับจะบิด ลงประมูล และโพสต์ไม่ได้": "Admins can now suspend accounts that disrupt auctions or scam people. Suspended accounts can't bid, list auctions or post.",
+  "คนนี้จะใช้งานเว็บไม่ได้เลย เข้ามาจะเห็นแค่หน้าแจ้งว่าถูกระงับ พร้อม QR LINE ให้ติดต่อแอดมิน ปลดระงับได้ทุกเมื่อ": "They won't be able to use the site at all. They'll only see a suspension notice with a LINE QR code to contact the admin. You can lift this any time.",
+  "ใช้งานเว็บไม่ได้จนกว่าแอดมินจะปลดระงับ กรุณาติดต่อแอดมินทาง LINE": "You can't use the site until an admin lifts the suspension. Please contact the admin on LINE.",
+  "ติดต่อแอดมินทาง LINE": "Contact admin on LINE",
+  "QR code LINE ของแอดมิน": "Admin's LINE QR code",
 };

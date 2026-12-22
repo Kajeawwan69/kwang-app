@@ -166,7 +166,9 @@ async function refreshSession() {
   } else {
     state.profile = null;
   }
+  if (window.ldCheckLock) await window.ldCheckLock().catch(() => {});
   renderAuthSlot();
+  if (document.body.classList.contains('sp-locked')) return;
   if (state.profile && !state.profile.page_name) openCompleteProfileModal();
 }
 

@@ -131,7 +131,7 @@ async function openSuspend(p, done) {
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="sp-title">
       <button type="button" class="close" id="sp-close" aria-label="ปิด">&times;</button>
       <h3 id="sp-title"><span>ระงับบัญชี</span> <span data-no-tr>${esc(nameOf(p))}</span></h3>
-      <p class="sub">คนนี้จะบิด ลงประมูล ตั้งกระทู้ ตอบ และรีวิวไม่ได้ แต่ยังเข้าเว็บและส่งข้อความถึงแอดมินได้ ปลดระงับได้ทุกเมื่อ</p>
+      <p class="sub">คนนี้จะใช้งานเว็บไม่ได้เลย เข้ามาจะเห็นแค่หน้าแจ้งว่าถูกระงับ พร้อม QR LINE ให้ติดต่อแอดมิน ปลดระงับได้ทุกเมื่อ</p>
       <form id="sp-form">
         <label for="sp-why">เหตุผล (เจ้าของบัญชีจะเห็นข้อความนี้)</label>
         <textarea id="sp-why" class="sp-why" rows="3" minlength="3" maxlength="500" required></textarea>
@@ -181,21 +181,45 @@ window.ldModBox = async (el, p) => {
   btn.addEventListener('click', () => (data ? lift(p, btn, again) : openSuspend(p, again)));
 };
 
-/* แถบแจ้งเจ้าของบัญชีที่ถูกระงับ */
-async function ownBanner() {
-  const p = me();
-  const old = $('#sp-banner');
-  if (!p) { if (old) old.remove(); return; }
-  const { data, error } = await sb.from('account_suspensions').select('reason').eq('user_id', p.id).is('lifted_at', null).maybeSingle();
-  if ($('#sp-banner')) $('#sp-banner').remove();
-  if (error || !data || !me() || me().id !== p.id) return;
-  const b = document.createElement('div');
-  b.id = 'sp-banner'; b.className = 'sp-banner'; b.setAttribute('role', 'status');
-  b.innerHTML = `<i class="ph-fill ph-prohibit"></i><span><b>บัญชีของคุณถูกระงับ</b><small><span>เหตุผล</span>: <span data-no-tr>${esc(data.reason)}</span></small></span>
-    <a href="#feedback">ติดต่อแอดมิน</a>`;
-  $('.world-content').prepend(b);
+/* บัญชีที่ถูกระงับ: ปิดทั้งหน้าเว็บ เหลือแค่ช่องทางติดต่อแอดมิน
+   community.js เรียกก่อนวาดหน้าทุกครั้งที่โหลดผู้ใช้ ส่วนคนที่เปิดเว็บค้างไว้จะถูกตรวจซ้ำตอนเปลี่ยนหน้าหรือกลับมาที่แท็บ
+   (ถึงข้ามหน้านี้ไปได้ ฐานข้อมูลก็ยังไม่ให้บิดหรือโพสต์) */
+const ADMIN_LINE = 'https://line.me/ti/p/SIuKb2Al8O';
+let lockCheckedAt = 0;
+function setLock(reason) {
+  const old = $('#sp-lock');
+  if (old) old.remove();
+  document.body.classList.toggle('sp-locked', reason != null);
+  document.querySelectorAll('.topnav, .world-shell, #modal-slot').forEach(el => { el.inert = reason != null; });
+  if (reason == null) return;
+  const d = document.createElement('div');
+  d.id = 'sp-lock'; d.className = 'sp-lock';
+  d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'sp-lock-t');
+  d.innerHTML = `<div class="sp-lock-box">
+    <i class="ph-fill ph-prohibit"></i>
+    <h1 id="sp-lock-t">บัญชีของคุณถูกระงับ</h1>
+    <p>ใช้งานเว็บไม่ได้จนกว่าแอดมินจะปลดระงับ กรุณาติดต่อแอดมินทาง LINE</p>
+    <div class="sp-lock-why"><small>เหตุผล</small><span data-no-tr>${esc(reason)}</span></div>
+    <img src="img/admin-line-qr.png" width="200" height="200" alt="QR code LINE ของแอดมิน">
+    <a class="sp-lock-line" href="${ADMIN_LINE}" target="_blank" rel="noopener">ติดต่อแอดมินทาง LINE</a>
+    <button type="button" class="sp-lock-out">ออกจากระบบ</button>
+  </div>`;
+  document.body.appendChild(d);
+  d.querySelector('.sp-lock-out').addEventListener('click', () => window.ldLogout());
+  d.querySelector('.sp-lock-line').focus({ preventScroll: true });
 }
+async function checkLock() {
+  const p = me();
+  if (!p) { setLock(null); return; }
+  lockCheckedAt = Date.now();
+  const { data, error } = await sb.from('account_suspensions').select('reason').eq('user_id', p.id).is('lifted_at', null).maybeSingle();
+  if (error || !me() || me().id !== p.id) return;
+  if (data ? !$('#sp-lock') : $('#sp-lock')) setLock(data ? data.reason : null);
+}
+window.ldCheckLock = checkLock;
+const recheck = () => { if (me() && Date.now() - lockCheckedAt > 30000) checkLock(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) recheck(); });
 
-window.addEventListener('tab-shown', e => { view.shown = e.detail.tab === 'suspects'; if (view.shown) show(); });
-window.addEventListener('profile-updated', () => { ownBanner(); if (view.shown) show(); });
+window.addEventListener('tab-shown', e => { view.shown = e.detail.tab === 'suspects'; if (view.shown) show(); recheck(); });
+window.addEventListener('profile-updated', () => { if (view.shown) show(); });
 })();
