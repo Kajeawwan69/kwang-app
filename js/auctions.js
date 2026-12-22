@@ -363,6 +363,12 @@ function renderDetail(a, bids) {
         window.openProfileModal();
         return;
       }
+      if (!window.isFacebookUrl(prof.facebook_url)) {
+        errEl.textContent = 'ลิงก์ Facebook ในโปรไฟล์ไม่ถูกต้อง แก้เป็นลิงก์เพจหรือโปรไฟล์ Facebook ของคุณก่อนบิด';
+        toast(errEl.textContent);
+        window.openProfileModal();
+        return;
+      }
       const amount = parseInt($('#au-amount').value, 10);
       if (!amount || amount < minBid(a)) { errEl.textContent = `ต้องบิดอย่างน้อย ${baht(minBid(a))}`; return; }
       if (amount > maxBid(a)) { errEl.textContent = `บิดได้ครั้งละไม่เกิน +${baht(raiseOf(a))} (สูงสุด ${baht(maxBid(a))})`; return; }
