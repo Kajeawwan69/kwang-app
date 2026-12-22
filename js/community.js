@@ -186,8 +186,14 @@ const normUrl = u => {
   return /^https:\/\//i.test(u) ? u : 'https://' + u.replace(/^\/+/, '');
 };
 
+/* ต้องตรงกับ public.is_facebook_url ใน sql/require_facebook_link.sql */
+const FB_URL = /^https:\/\/((www|m|web|mbasic|touch|[a-z]{2}-[a-z]{2})\.)?(facebook\.com|fb\.com|fb\.me)\/(?!(home\.php|login(\.php)?|marketplace|watch|profile\.php(?!\?(.*&)?id=[0-9]))([\/?#]|$))[a-z0-9%]/i;
+window.isFacebookUrl = u => FB_URL.test(String(u || '').trim());
+const FB_LINK_ERR = 'ใส่ลิงก์เพจหรือโปรไฟล์ Facebook ของคุณ เช่น https://facebook.com/ชื่อเพจ';
+
 async function handleCompleteProfile(userId, pageName, lineId, facebookUrl, extra = {}) {
   facebookUrl = normUrl(facebookUrl);
+  if (facebookUrl && !window.isFacebookUrl(facebookUrl)) throw new Error(FB_LINK_ERR);
   const update = { page_name: pageName, line_id: lineId || null, facebook_url: facebookUrl || null, ...extra };
   if (!state.profile.rank_species) {
     const [species, speciesTh] = randomSpecies();
@@ -534,7 +540,7 @@ function openCompleteProfileModal() {
       <form id="complete-profile-form">
         <label for="cp-pagename">ชื่อเพจ/ฟาร์ม *</label><input id="cp-pagename" required maxlength="40">
         <label for="cp-line">Line ID (ไม่บังคับ)</label><input id="cp-line" maxlength="40">
-        <label for="cp-facebook">ลิงก์ Facebook (ต้องมีถ้าจะบิดประมูล)</label><input id="cp-facebook" type="url" maxlength="200">
+        <label for="cp-facebook">ลิงก์ Facebook (ต้องมีถ้าจะบิดประมูล)</label><input id="cp-facebook" type="url" maxlength="200" placeholder="https://facebook.com/...">
         <div class="err" id="complete-profile-err"></div>
         <div class="modal-actions"><button type="submit" class="btn primary" id="complete-profile-submit" style="flex:1">บันทึก</button></div>
       </form>
