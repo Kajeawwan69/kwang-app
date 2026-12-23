@@ -785,11 +785,21 @@ async function showProfile(id) {
   if (isMe && !p.twb_code) {
     twbBox = p.twb_requested
       ? `<div class="pf-twb-box"><i class="ph-fill ph-hourglass-medium"></i><span>ส่งคำขอผูกรหัส <b>${esc(p.twb_requested)}</b> แล้ว รอแอดมินอนุมัติ</span></div>`
-      : `<form class="pf-twb-box" id="pf-twb-form"><i class="ph-fill ph-seal-check"></i>
-          <span style="flex:1 1 200px">มีรหัส TWB แล้ว? ผูกกับบัญชีนี้เพื่อลงประมูล<small style="display:block;color:var(--text-3)">เบอร์โทรเห็นเฉพาะแอดมิน ใช้เช็คว่าเป็นเจ้าของรหัสจริง</small></span>
-          <input id="pf-twb" placeholder="TWB123" maxlength="24" required aria-label="รหัส TWB">
-          <input id="pf-twb-phone" type="tel" inputmode="numeric" placeholder="เบอร์ที่ใช้สมัครรหัส" maxlength="15" required aria-label="เบอร์โทรที่ใช้สมัครรหัส TWB">
-          <button type="submit" class="btn primary">ขอผูกรหัส</button></form>`;
+      : `<section class="pf-link" aria-labelledby="pf-link-h">
+          <h2 id="pf-link-h"><i class="ph-fill ph-seal-check"></i>บัญชีนี้ยังไม่ผูกรหัส TWB</h2>
+          <p class="pf-link-sub">ผูกรหัสแล้วได้อะไรบ้าง</p>
+          <ul>
+            <li><i class="ph-fill ph-gavel"></i><span><b>ลงประมูลขายด้วงได้</b><small>เฉพาะบัญชีที่ผูกรหัสแล้วเท่านั้น</small></span></li>
+            <li><i class="ph-fill ph-seal-check"></i><span><b>มีป้ายยืนยันข้างชื่อ</b><small>ผู้ซื้อเห็นในโปรไฟล์และกระทู้</small></span></li>
+            <li><i class="ph-fill ph-star"></i><span><b>โชว์ดาวและรีวิวผู้ขาย</b><small>สะสมความน่าเชื่อถือไว้ในโปรไฟล์</small></span></li>
+          </ul>
+          <form id="pf-twb-form">
+            <label>รหัส TWB<input id="pf-twb" placeholder="TWB123" maxlength="24" autocomplete="off" required></label>
+            <label>เบอร์ที่ใช้สมัครรหัส<input id="pf-twb-phone" type="tel" inputmode="numeric" placeholder="0812345678" maxlength="15" required></label>
+            <button type="submit" class="btn primary">ขอผูกรหัส</button>
+          </form>
+          <p class="pf-link-foot"><span>เบอร์โทรเห็นเฉพาะแอดมิน ใช้เช็คว่าเป็นเจ้าของรหัสจริง</span>
+            <a href="${window.SELLER_API_URL}?page=register" target="_blank" rel="noopener">ยังไม่มีรหัส? สมัครที่นี่</a></p></section>`;
   }
 
   const fromAdmin = !isMe && !!window.ldFromAdmin && window.ldFromAdmin(p.id);
@@ -806,7 +816,8 @@ async function showProfile(id) {
         <div class="pf-avatar">${avatarHTML(p)}</div>
         <div class="pf-id">
           <div class="pf-name"><h1>${esc(nameOf(p))}</h1>
-            ${p.twb_code ? `<span class="pf-twb"><i class="ph-fill ph-seal-check"></i>${esc(p.twb_code)} ยืนยันแล้ว</span>` : staffTwb}</div>
+            ${p.twb_code ? `<span class="pf-twb"><i class="ph-fill ph-seal-check"></i>${esc(p.twb_code)} ยืนยันแล้ว</span>` : staffTwb}
+            ${isMe && !p.twb_code && !p.twb_requested ? '<button type="button" class="pf-nolink" id="pf-nolink"><i class="ph-fill ph-warning-circle"></i>ยังไม่ผูกรหัส TWB</button>' : ''}</div>
           <div class="pf-meta">${[p.page_name && esc(p.page_name), p.province && esc(p.province),
             fb && `<a href="${esc(fb)}" target="_blank" rel="noopener"><i class="ph-fill ph-facebook-logo"></i> Facebook</a>`,
             p.line_id && `Line: ${esc(p.line_id)}`].filter(Boolean).join(' · ')}</div>
@@ -860,6 +871,11 @@ async function showProfile(id) {
     const url = `${location.origin}${location.pathname}#profile/${p.id}`;
     try { await navigator.clipboard.writeText(url); toast('คัดลอกลิงก์โปรไฟล์แล้ว'); }
     catch { window.prompt('คัดลอกลิงก์นี้', url); }
+  });
+  /* บนมือถือการ์ดผูกรหัสอยู่ใต้จอ กดป้ายข้างชื่อแล้วเลื่อนไปที่ช่องกรอก */
+  const nl = $('#pf-nolink'); if (nl) nl.addEventListener('click', () => {
+    root.querySelector('.pf-link').scrollIntoView({ block: 'center' });
+    $('#pf-twb').focus({ preventScroll: true });
   });
   const tf = $('#pf-twb-form');
   if (tf) tf.addEventListener('submit', async e => {
