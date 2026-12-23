@@ -721,4 +721,6 @@ window.LD_EN = {
   "ไม่แสดงในตลาดแล้ว ระบบจะลบโพสต์และรูปให้เองหลังวันที่": "No longer shown in the market. The post and photos will be deleted automatically after",
   "ถ้ากดผิด เปลี่ยนสถานะกลับได้ก่อนวันนั้น": "If this was a mistake, change the status back before then.",
   "ในตลาดเลือกดูตามชนิดด้วง ประเภท และช่วงราคาได้ รายการที่ขายแล้วหายจากตลาดเอง": "Browse the market by beetle type, item type and price range. Sold items leave the market automatically",
+  "ลองใหม่": "Try again",
+  "หน้ารหัสซื้อขายลองโหลดใหม่ให้เองเมื่อเน็ตหลุดชั่วคราว และมีปุ่ม {0} ไม่ค้างข้อความ Load failed อีก": "Seller Codes now retries by itself when the connection drops, with a Try again button instead of a stuck Load failed message",
 };

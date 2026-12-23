@@ -356,6 +356,7 @@ button.mb-tile:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(16,22
   background:var(--surface)}
 .mb-empty i{font-size:32px;color:var(--leaf-deep);margin-bottom:10px;display:block}
 .mb-empty p{margin:0 0 14px;font-size:14px}
+#sc-retry,.sc-intro-actions .btn{font-family:inherit}
 .mb-empty a{color:var(--leaf-deep);font-weight:600}
 .mb-empty:last-child{margin-bottom:0}
 
@@ -602,6 +603,14 @@ body{background:
 .topnav .user-chip{color:#fff;padding:5px 12px 5px 5px;border-radius:100px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
 .topnav .user-chip:hover{color:var(--gold-light);border-color:rgba(215,182,91,.5)}
 .topnav .user-chip i{color:var(--gold)}
+.topnav .brand,.topnav #ld-lang{flex:none}
+.topnav .brand{margin-right:10px}
+.topnav .btn{white-space:nowrap}
+.topnav .auth-slot,.topnav .user-chip{min-width:0}
+.topnav .user-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
+.topnav .user-chip img,.topnav .user-chip i{flex:none}
+@media(max-width:480px){.topnav .brand{font-size:14px;letter-spacing:.04em}}
+@media(max-width:360px){.topnav .btn{padding:8px 12px;font-size:13px}}
 .topnav .user-chip img{width:28px;height:28px;box-shadow:0 0 0 2px rgba(215,182,91,.6)}
 .topnav .btn.primary{background:linear-gradient(135deg,var(--gold-light),var(--gold));color:var(--ink);box-shadow:0 6px 16px -6px rgba(215,182,91,.7)}
 .topnav .btn.primary:hover{background:linear-gradient(135deg,#f1dca6,#e2c36c)}
