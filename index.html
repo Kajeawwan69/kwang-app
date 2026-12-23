@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LIANGDUANG — ชุมชนคนเลี้ยงด้วง</title>
-<meta name="description" content="LIANGDUANG: ชุมชนสำหรับคนเลี้ยงด้วง โดย PHUBAOKHAIDUANGBEETLES. Born from Thailand. Built for Beetle Keepers Worldwide.">
+<meta name="description" content="LIANGDUANG ชุมชนคนเลี้ยงด้วง ประมูลด้วง ซื้อขายในตลาด ตั้งกระทู้ถามเรื่องการเลี้ยง และเช็ครหัสผู้ขายก่อนโอน โดย PHUBAOKHAIDUANGBEETLES">
 <meta name="theme-color" content="#F5F4EC">
 <meta property="og:type" content="website">
 <meta property="og:title" content="LIANGDUANG — ชุมชนคนเลี้ยงด้วง">
-<meta property="og:description" content="ชุมชนสำหรับคนเลี้ยงด้วง โดย PHUBAOKHAIDUANGBEETLES">
+<meta property="og:description" content="ชุมชนคนเลี้ยงด้วง ประมูลด้วง ซื้อขายในตลาด ตั้งกระทู้ถามเรื่องการเลี้ยง และเช็ครหัสผู้ขายก่อนโอน">
 <meta property="og:image" content="https://liangduang.com/img/og-image.jpg">
 <meta property="og:url" content="https://liangduang.com/">
 <meta name="twitter:card" content="summary_large_image">
@@ -316,6 +316,17 @@ a.feat:hover .go i{transform:translateX(4px)}
 .join .btn:hover{color:#fff;filter:brightness(1.15)}
 .topnav .navlinks{flex-grow:0;margin-left:36px}
 .topnav .navlinks a:hover{color:var(--gold-light)}
+/* จอมือถือ: ให้โลโก้ ปุ่มภาษา และปุ่มเข้าเว็บอยู่แถวเดียวกัน ไม่ตกลงไปทับ hero */
+@media(max-width:640px){
+  .topnav .nav-inner{flex-wrap:nowrap;gap:8px}
+  .topnav .brand{gap:6px}
+  .topnav .brand b{font-size:16px}
+  .topnav .brand b small{display:none}
+  .topnav .brand-photo{height:34px}
+  .topnav .nav-cta{padding:8px 13px;font-size:13.5px;white-space:nowrap;border-radius:100px}
+}
+@media(max-width:360px){.topnav .brand-photo{display:none}}
+@media(max-width:430px){html[lang="en"] .topnav .brand-photo{display:none}}
 </style>
 </head>
 <body>
@@ -349,7 +360,7 @@ a.feat:hover .go i{transform:translateX(4px)}
 <nav class="topnav" id="site-nav">
   <div class="wrap nav-inner">
     <div class="brand"><img class="brand-photo" src="img/beetle.png" alt=""><b>LIANGDUANG<small>BY PHUBAOKHAIDUANGBEETLES</small></b></div>
-    <div class="navlinks"><a href="#features">ฟีเจอร์</a><a href="#trust">รหัสซื้อขาย</a></div>
+    <div class="navlinks"><a href="#features">ฟีเจอร์</a><a href="community.html#auction">ประมูล</a><a href="community.html#market">ตลาด</a><a href="community.html#forum">กระทู้</a><a href="community.html#credit">รหัสซื้อขาย</a></div>
     <a class="btn primary nav-cta" href="community.html">เข้าสู่เว็บไซต์</a>
   </div>
 </nav>
@@ -492,8 +503,8 @@ a.feat:hover .go i{transform:translateX(4px)}
             <span class="en-tag">One community for every beetle keeper.</span>
           </h1>
           <div class="hero-divider" aria-hidden="true"><i class="ph-fill ph-leaf"></i><span class="line"></span></div>
-          <p class="lead">LIANGDUANG คือพื้นที่สำหรับคนเลี้ยงด้วง โดย PHUBAOKHAIDUANGBEETLES ชุมชนที่รวมคนรักด้วงไว้ในที่เดียว</p>
-          <p class="lead-en">LIANGDUANG is a space for beetle keepers by PHUBAOKHAIDUANGBEETLES — one community for everyone who loves beetles.</p>
+          <p class="lead">ประมูลด้วง ซื้อขายในตลาด ตั้งกระทู้ถามเรื่องการเลี้ยง และเช็ครหัสผู้ขายก่อนโอน ใช้ได้แล้ววันนี้ โดย PHUBAOKHAIDUANGBEETLES</p>
+          <p class="lead-en">Auctions, a marketplace, a keepers’ forum and verified seller codes, by PHUBAOKHAIDUANGBEETLES.</p>
           <p class="fine" style="font-style:italic">Born from Thailand. Built for Beetle Keepers Worldwide.</p>
           <div class="hero-cta-group">
             <a class="btn primary" href="community.html">เข้าสู่เว็บไซต์<i class="ph ph-arrow-right"></i></a>
@@ -508,27 +519,45 @@ a.feat:hover .go i{transform:translateX(4px)}
   <section id="features" class="reveal">
     <div class="sec-head">
       <span class="sec-eyebrow"><i class="ph-fill ph-leaf"></i>มีอะไรใน LIANGDUANG</span>
-      <h2>ซื้อขายด้วงอย่างมั่นใจ<br>ในที่เดียว</h2>
-      <span class="en-sub">Trade beetles with confidence.</span>
+      <h2>ประมูล ซื้อขาย พูดคุย<br>ครบในที่เดียว</h2>
+      <span class="en-sub">Bid, trade and talk beetles.</span>
     </div>
     <div class="feat-grid">
-      <a class="feat dark" href="community.html">
+      <a class="feat dark" href="community.html#auction">
         <span class="ico"><i class="ph-fill ph-gavel"></i></span>
         <h3>ประมูลด้วง<small>Live auctions</small></h3>
-        <p>ลงประมูลและบิดด้วงกับผู้ขายที่ยืนยันตัวตนแล้ว เห็นราคาและเวลาปิดชัดเจน</p>
-        <span class="tag" style="background:rgba(215,182,91,.18);color:var(--gold-light);border-color:rgba(215,182,91,.4)">เร็วๆ นี้</span>
+        <p>บิดด้วงกับผู้ขายที่ยืนยันตัวตนแล้ว เห็นราคาและเวลาปิดชัดเจน มีคนบิดช่วงท้าย ระบบต่อเวลาให้</p>
+        <span class="go">ดูรายการประมูล<i class="ph ph-arrow-right"></i></span>
       </a>
-      <a class="feat" href="community.html">
-        <span class="ico"><i class="ph-fill ph-user-circle"></i></span>
-        <h3>โปรไฟล์สมาชิก<small>Keeper profile</small></h3>
-        <p>หน้าของคุณเอง รวมรหัส TWB คะแนนรีวิว และรายการประมูลทั้งหมดไว้ที่เดียว</p>
-        <span class="tag">เร็วๆ นี้</span>
+      <a class="feat" href="community.html#market">
+        <span class="ico"><i class="ph-fill ph-storefront"></i></span>
+        <h3>ตลาด<small>Market</small></h3>
+        <p>ซื้อขายด้วงและอุปกรณ์แบบตั้งราคา ไม่ต้องรอประมูล เลือกดูตามชนิดด้วงและช่วงราคาได้</p>
+        <span class="go">ดูของในตลาด<i class="ph ph-arrow-right"></i></span>
       </a>
-      <a class="feat" href="community.html">
+      <a class="feat" href="community.html#forum">
+        <span class="ico"><i class="ph-fill ph-chats-circle"></i></span>
+        <h3>กระทู้<small>Forum</small></h3>
+        <p>ห้องด้วงกว่าง ด้วงคีม และด้วงดอกไม้ ไว้ถามปัญหา แชร์ประสบการณ์และเทคนิคการเลี้ยง</p>
+        <span class="go">อ่านกระทู้<i class="ph ph-arrow-right"></i></span>
+      </a>
+      <a class="feat" href="community.html#credit">
         <span class="ico"><i class="ph-fill ph-shield-check"></i></span>
         <h3>รหัสซื้อขาย TWB<small>Verified sellers</small></h3>
-        <p>ตรวจสอบรหัสผู้ขายก่อนโอน ดูรีวิวและเรตติ้งจากผู้ซื้อจริง</p>
+        <p>ตรวจสอบรหัสผู้ขายก่อนโอน พร้อมดูดาวและรีวิวจากสมาชิก</p>
         <span class="go">เช็ครหัสผู้ขาย<i class="ph ph-arrow-right"></i></span>
+      </a>
+      <a class="feat" href="community.html#credit/scam">
+        <span class="ico"><i class="ph-fill ph-warning-octagon"></i></span>
+        <h3>แจ้งเตือนคนโกง<small>Scam alerts</small></h3>
+        <p>ค้นชื่อ เบอร์โทร หรือเลขบัญชีก่อนโอน และแจ้งเคสพร้อมรูปหลักฐานได้</p>
+        <span class="go">ค้นรายชื่อที่ถูกแจ้ง<i class="ph ph-arrow-right"></i></span>
+      </a>
+      <a class="feat" href="community.html#profile">
+        <span class="ico"><i class="ph-fill ph-user-circle"></i></span>
+        <h3>โปรไฟล์สมาชิก<small>Keeper profile</small></h3>
+        <p>หน้าของคุณเอง รวมรหัส TWB คะแนนรีวิว รายการประมูล และยอดซื้อปีนี้ไว้ที่เดียว</p>
+        <span class="go">ไปที่โปรไฟล์<i class="ph ph-arrow-right"></i></span>
       </a>
     </div>
   </section>
@@ -547,7 +576,7 @@ a.feat:hover .go i{transform:translateX(4px)}
         <div class="step"><i class="ph ph-star"></i><b>รีวิวและเรตติ้ง</b><span>ผู้ซื้อให้ดาวและคอมเมนต์จากประสบการณ์จริง</span></div>
       </div>
       <div class="trust-cta">
-        <a class="btn primary" href="community.html">ตรวจสอบรหัสผู้ขาย<i class="ph ph-arrow-right"></i></a>
+        <a class="btn primary" href="community.html#credit">ตรวจสอบรหัสผู้ขาย<i class="ph ph-arrow-right"></i></a>
       </div>
     </div>
   </section>
@@ -556,7 +585,7 @@ a.feat:hover .go i{transform:translateX(4px)}
 <div class="wrap">
   <div class="join reveal">
     <h2>พร้อมเข้าร่วมชุมชนคนเลี้ยงด้วงแล้วหรือยัง</h2>
-    <p>เช็ครหัสผู้ขายได้ทันที สมัครสมาชิกฟรีเพื่อรีวิวผู้ขาย และร่วมประมูล</p>
+    <p>เปิดดูประมูล ตลาด และกระทู้ได้เลย สมัครสมาชิกฟรีเมื่ออยากบิด ตั้งกระทู้ หรือรีวิวผู้ขาย</p>
     <a class="btn" href="community.html">เข้าสู่ LIANGDUANG<i class="ph ph-arrow-right"></i></a>
   </div>
 
