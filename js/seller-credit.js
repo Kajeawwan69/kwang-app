@@ -83,7 +83,7 @@ async function fetchRatingMap() {
   return map;
 }
 
-/* ในชีตบางคนกรอกเบอร์แบบมีขีด/เว้นวรรค (062-4526867) แต่ระบบสมัครเทียบเบอร์แบบตรงตัว
+/* ในชีตบางคนกรอกเบอร์แบบมีขีด/เว้นวรรค (081-2345678) แต่ระบบสมัครเทียบเบอร์แบบตรงตัว
    เลยลองค้นทุกรูปแบบที่พบบ่อยพร้อมกัน แล้วรวมผลโดยตัดตัวซ้ำ */
 function phoneVariants(phone) {
   const raw = String(phone || '').trim();
@@ -179,7 +179,7 @@ const maskCode = c => String(c || '').slice(0, 3) + '•••';
 let linkedCache = null;
 async function linkedAccounts() {
   if (!linkedCache) {
-    linkedCache = sb.from('profiles').select('id, display_name, username, avatar_url, page_name, facebook_url, line_id, twb_code')
+    linkedCache = sb.from('profiles').select('id, display_name, username, avatar_url, page_name, twb_code')
       .not('twb_code', 'is', null)
       .then(({ data }) => {
         const map = Object.fromEntries((data || []).map(p => [normCode(p.twb_code) || p.twb_code, p]));
@@ -192,14 +192,12 @@ async function linkedAccounts() {
 }
 function linkedHTML(p, big = false) {
   if (!p) return big ? '<div class="sc-linked none"><i class="ph ph-link-break"></i>รหัสนี้ยังไม่ได้ผูกกับบัญชีบนเว็บ</div>' : '';
-  const fb = /^https:\/\//i.test(p.facebook_url || '') ? p.facebook_url : '';
   return `
     <div class="sc-linked">
       <i class="ph-fill ph-seal-check"></i>
       <span>ผูกกับบัญชีเว็บ: <a href="#profile/${esc(p.id)}"><b>${esc(p.display_name || p.username || 'สมาชิก')}</b></a>
         ${p.page_name ? `<br>เพจ: <b>${esc(p.page_name)}</b>` : ''}
-        ${big && fb ? ` · <a href="${esc(fb)}" target="_blank" rel="noopener">Facebook</a>` : ''}
-        ${big && p.line_id ? ` · Line: ${esc(p.line_id)}` : ''}</span>
+        ${big ? `<span data-contact="${esc(p.id)}" data-inline="1"></span>` : ''}</span>
     </div>`;
 }
 
@@ -362,6 +360,7 @@ async function renderDetail(root, code, masked = false) {
     </div>`;
 
   $('#sc-back').addEventListener('click', () => renderList(root));
+  window.ldAu.fillContacts(root);
   renderForm($('#sc-form-slot'), seller, profile, myReview, masked);
 
   root.querySelectorAll('.sc-review-del').forEach(btn => btn.addEventListener('click', async () => {

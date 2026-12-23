@@ -159,10 +159,10 @@ async function refreshSession() {
   const { data: { session } } = await sb.auth.getSession();
   state.user = session ? session.user : null;
   if (state.user) {
-    let { data } = await sb.from('profile_ranks').select('*').eq('id', state.user.id).maybeSingle();
+    let { data } = await sb.rpc('my_profile').maybeSingle();
     if (!data) {
       await ensureProfile(state.user);
-      ({ data } = await sb.from('profile_ranks').select('*').eq('id', state.user.id).maybeSingle());
+      ({ data } = await sb.rpc('my_profile').maybeSingle());
     }
     state.profile = data || null;
   } else {
@@ -400,7 +400,7 @@ function filterMembers() {
 
 async function loadAdminData() {
   const body = $('#admin-body');
-  const { data, error } = await sb.from('profile_ranks').select('*').order('created_at', { ascending: false });
+  const { data, error } = await sb.rpc('admin_members').order('created_at', { ascending: false });
   if (error) { body.innerHTML = `<div class="empty">โหลดไม่สำเร็จ: ${esc(error.message)}</div>`; return; }
   /* เบอร์โทรอยู่อีกตาราง ที่เฉพาะแอดมิน/ผู้ดูแลอ่านได้ */
   const { data: reqs } = await sb.from('twb_requests').select('user_id, phone');
@@ -447,7 +447,7 @@ async function checkOneTwb(el) {
   };
   if (!window.SELLER_API_URL) { set('warn', '<i class="ph-fill ph-warning"></i>เช็คกับชีตไม่ได้', 2); return; }
   try {
-    /* fetchSheetStatus ค้นเบอร์ทั้งแบบมีขีดและไม่มีขีด (ในชีตบางคนกรอก 062-4526867) */
+    /* fetchSheetStatus ค้นเบอร์ทั้งแบบมีขีดและไม่มีขีด (ในชีตบางคนกรอก 081-2345678) */
     const [items, sellers] = await Promise.all([
       phone ? window.fetchSheetStatus(phone) : Promise.resolve([]),
       sheetSellers(),

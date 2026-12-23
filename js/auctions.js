@@ -19,8 +19,8 @@ const fmtDate = iso => {
 
 const CATEGORIES = ['ตัวเต็มวัย', 'ตัวอ่อน', 'อุปกรณ์การเลี้ยง', 'ของสะสม', 'อื่นๆ'];
 const MAX_PHOTOS = 5;
-const SELLER_SELECT = 'seller:profiles!auctions_seller_id_fkey(id, username, display_name, avatar_url, page_name, facebook_url, line_id, twb_code)';
-const LEADER_SELECT = 'leader:profiles!auctions_leader_id_fkey(id, username, display_name, avatar_url, page_name, facebook_url, line_id)';
+const SELLER_SELECT = 'seller:profiles!auctions_seller_id_fkey(id, username, display_name, avatar_url, page_name, twb_code)';
+const LEADER_SELECT = 'leader:profiles!auctions_leader_id_fkey(id, username, display_name, avatar_url, page_name)';
 
 const isEnded = a => a.cancelled || Date.now() >= new Date(a.ends_at).getTime();
 const nameOf = p => (p && (p.display_name || p.username)) || 'สมาชิก';
@@ -257,15 +257,61 @@ async function fetchDetail(id) {
 /* ชื่อสมาชิกกดเข้าไปดูโปรไฟล์ได้ทุกที่ */
 const profLink = p => p && p.id ? `<a class="au-plink" href="#profile/${esc(p.id)}">${esc(nameOf(p))}</a>` : esc(nameOf(p));
 
+/* ช่องทางติดต่อ (Facebook / Line) ขอทีละคนจากฐานข้อมูล ต้องล็อกอินและมีจำนวนจำกัดต่อวัน
+   กันคนดึงไปทั้งเว็บ (sql/protect_contacts_1_functions.sql) จำผลไว้ จะได้ไม่ขอซ้ำตอนหน้าอัปเดตเอง */
+const contacts = { owner: null, map: new Map() };
+function contactMap() { /* เปลี่ยนบัญชีแล้วล้างของเดิม */
+  const uid = (me() || {}).id || null;
+  if (contacts.owner !== uid) { contacts.owner = uid; contacts.map.clear(); }
+  return uid ? contacts.map : null;
+}
+function getContact(id) {
+  const uid = !!contactMap();
+  if (!uid) return Promise.resolve({ login: true });
+  if (!contacts.map.has(id)) {
+    contacts.map.set(id, sb.rpc('member_contact', { p_id: id }).then(({ data, error }) => {
+      if (error) { contacts.map.delete(id); return { error: error.message }; }
+      const c = (data && data[0]) || {};
+      return { fb: safeUrl(c.facebook_url), line: c.line_id || '' };
+    }));
+  }
+  return contacts.map.get(id);
+}
+/* เติมช่องทางติดต่อลงในทุก element ที่มี data-contact หลังวาดหน้า (data-inline = แบบบรรทัดเดียว มี · นำหน้า) */
+function fillContacts(root) {
+  root.querySelectorAll('[data-contact]').forEach(async el => {
+    const c = await getContact(el.dataset.contact);
+    if (!el.isConnected) return;
+    if (el.hasAttribute('data-inline')) {
+      const parts = c.login ? ['<button type="button" class="au-contact-login">เข้าสู่ระบบเพื่อดูช่องทางติดต่อ</button>']
+        : c.error ? [`<span>${esc(c.error)}</span>`]
+        : [c.fb && `<a href="${esc(c.fb)}" target="_blank" rel="noopener"><i class="ph-fill ph-facebook-logo"></i> Facebook</a>`,
+          c.line && `Line: ${esc(c.line)}`].filter(Boolean);
+      el.innerHTML = parts.map((h, i) => (i || el.dataset.inline ? ' · ' : '') + h).join('');
+      const btn = el.querySelector('.au-contact-login');
+      if (btn) btn.addEventListener('click', () => window.openAuthModal('login'));
+      return;
+    }
+    if (c.login) {
+      el.innerHTML = '<button type="button" class="btn primary"><i class="ph-fill ph-sign-in"></i>เข้าสู่ระบบเพื่อดูช่องทางติดต่อ</button>';
+      el.firstChild.addEventListener('click', () => window.openAuthModal('login'));
+    } else if (c.error) {
+      el.innerHTML = `<div class="au-contact-line">${esc(c.error)}</div>`;
+    } else {
+      el.innerHTML = `
+        ${c.fb ? `<a class="btn primary" href="${esc(c.fb)}" target="_blank" rel="noopener"><i class="ph-fill ph-facebook-logo"></i>ทักทาง Facebook</a>` : ''}
+        ${c.line ? `<div class="au-contact-line">Line ID: <b>${esc(c.line)}</b></div>` : ''}
+        ${!c.fb && !c.line ? '<div class="au-contact-line">ยังไม่ได้ใส่ช่องทางติดต่อในโปรไฟล์</div>' : ''}`;
+    }
+  });
+}
+
 function contactHTML(title, p) {
-  const fb = safeUrl(p && p.facebook_url);
   return `
     <div class="au-contact">
       <b>${esc(title)}</b>
       <div class="au-contact-row"><span class="au-av">${avatarHTML(p)}</span><span>${profLink(p)}${p && p.page_name ? ` · ${esc(p.page_name)}` : ''}</span></div>
-      ${fb ? `<a class="btn primary" href="${esc(fb)}" target="_blank" rel="noopener"><i class="ph-fill ph-facebook-logo"></i>ทักทาง Facebook</a>` : ''}
-      ${p && p.line_id ? `<div class="au-contact-line">Line ID: <b>${esc(p.line_id)}</b></div>` : ''}
-      ${!fb && !(p && p.line_id) ? '<div class="au-contact-line">ยังไม่ได้ใส่ช่องทางติดต่อในโปรไฟล์</div>' : ''}
+      ${p && p.id ? `<div class="au-contact-ways" data-contact="${esc(p.id)}"></div>` : ''}
     </div>`;
 }
 
@@ -337,6 +383,7 @@ function renderDetail(a, bids) {
     </div>`;
 
   bindGallery(root, a);
+  fillContacts(root);
   $('#au-back').addEventListener('click', () => window.go('auction'));
   root.querySelectorAll('.au-share-btn').forEach(b => b.addEventListener('click', () => shareAuction(a)));
   const edit = $('#au-edit');
@@ -709,7 +756,11 @@ async function showProfile(id) {
   }
   root.innerHTML = '<div class="skel" style="height:260px"></div>';
   const isMe = !!(mine && mine.id === targetId);
-  const { data: p, error } = await sb.from('profiles').select('*').eq('id', targetId).maybeSingle();
+  /* คนทั่วไปอ่านได้เฉพาะช่องที่โชว์บนเว็บ เจ้าของกับแอดมินได้ครบทุกช่อง */
+  const staff = !!mine && ['admin', 'moderator'].includes(mine.role);
+  const { data: p, error } = await (isMe ? sb.rpc('my_profile')
+    : staff ? sb.rpc('admin_members', { p_id: targetId })
+    : sb.from('profiles').select('id, username, display_name, avatar_url, page_name, province, bio, twb_code').eq('id', targetId)).maybeSingle();
   if (error || !p) { root.innerHTML = '<div class="empty">ไม่พบโปรไฟล์นี้</div>'; return; }
 
   const [{ data: selling }, { data: myBids }, { data: rating }, { data: won }, { data: listings }] = await Promise.all([
@@ -744,7 +795,6 @@ async function showProfile(id) {
       .eq('seller_code', p.twb_code).order('created_at', { ascending: false }).limit(30);
     reviews = data || [];
   }
-  const fb = safeUrl(p.facebook_url);
   const avg = rating ? Number(rating.avg_rating).toFixed(1) : '-';
   const stars = n => '★★★★★'.slice(0, Math.round(n)) + '☆☆☆☆☆'.slice(0, 5 - Math.round(n));
   const tabs = [['selling', 'ประมูลที่ลง'], ['listings', 'โพสต์ขาย']];
@@ -833,9 +883,7 @@ async function showProfile(id) {
           <div class="pf-name"><h1>${esc(nameOf(p))}</h1>
             ${p.twb_code ? `<span class="pf-twb"><i class="ph-fill ph-seal-check"></i>${esc(p.twb_code)} ยืนยันแล้ว</span>` : staffTwb}
             ${isMe && !p.twb_code && !p.twb_requested ? '<button type="button" class="pf-nolink" id="pf-nolink"><i class="ph-fill ph-warning-circle"></i>ยังไม่ผูกรหัส TWB</button>' : ''}</div>
-          <div class="pf-meta">${[p.page_name && esc(p.page_name), p.province && esc(p.province),
-            fb && `<a href="${esc(fb)}" target="_blank" rel="noopener"><i class="ph-fill ph-facebook-logo"></i> Facebook</a>`,
-            p.line_id && `Line: ${esc(p.line_id)}`].filter(Boolean).join(' · ')}</div>
+          <div class="pf-meta">${[p.page_name, p.province].filter(Boolean).map(esc).join(' · ')}<span data-contact="${esc(p.id)}" data-inline="${p.page_name || p.province ? 1 : ''}"></span></div>
           ${p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : ''}
         </div>
         <div class="pf-btns">
@@ -860,6 +908,10 @@ async function showProfile(id) {
     <div class="pf-tabs" role="tablist">${tabs.map(([k, l]) =>
       `<button type="button" role="tab" aria-selected="${prof.tab === k}" class="pf-tab${prof.tab === k ? ' on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>
     <div class="pf-list">${bodyFor(prof.tab)}</div>`;
+
+  /* เจ้าของกับแอดมินได้ข้อมูลครบมาแล้ว ใช้ค่าล่าสุดนั้นเลย (เพิ่งแก้โปรไฟล์ต้องเห็นของใหม่) */
+  if ((isMe || staff) && contactMap()) { contacts.map.set(p.id, Promise.resolve({ fb: safeUrl(p.facebook_url), line: p.line_id || '' })); }
+  fillContacts(root);
 
   root.querySelectorAll('.pf-tab').forEach(b => b.addEventListener('click', () => {
     if (prof.tab === b.dataset.t) return;
@@ -909,7 +961,7 @@ async function showProfile(id) {
 
 /* แท็บตลาด (js/market.js) ใช้ชิ้นส่วนเดียวกับหน้าประมูล */
 window.ldAu = { CATEGORIES, MAX_PHOTOS, esc, baht, nameOf, photoHTML, galleryHTML, bindGallery,
-  avatarHTML, contactHTML, needTwbModal, photoPicker, uploadPhotos, closeModal };
+  avatarHTML, contactHTML, fillContacts, needTwbModal, photoPicker, uploadPhotos, closeModal };
 
 /* ================= เชื่อมกับแท็บ ================= */
 
@@ -922,6 +974,7 @@ window.addEventListener('tab-shown', e => {
 });
 /* ล็อกอิน/ออก หรือแก้โปรไฟล์แล้ว วาดหน้าที่เปิดอยู่ใหม่ (ปุ่มบิด, สถานะ TWB) */
 window.addEventListener('profile-updated', () => {
+  fillContacts(document); /* ล็อกอินแล้ว เปลี่ยนปุ่มเข้าสู่ระบบเป็นช่องทางติดต่อ */
   if (current.tab === 'profile' && !current.arg) showProfile(null);
   else if (current.tab === 'auction' && current.arg) refreshDetail(current.arg);
   else if (current.tab === 'auction' && list.loaded) loadNotes().then(renderList);

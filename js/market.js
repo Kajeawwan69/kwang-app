@@ -6,13 +6,13 @@
 
 const sb = window.sb;
 const { CATEGORIES, MAX_PHOTOS, esc, baht, nameOf, photoHTML, galleryHTML, bindGallery,
-  avatarHTML, contactHTML, needTwbModal, photoPicker, uploadPhotos, closeModal } = window.ldAu;
+  avatarHTML, contactHTML, fillContacts, needTwbModal, photoPicker, uploadPhotos, closeModal } = window.ldAu;
 const $ = sel => document.querySelector(sel);
 const toast = msg => window.ldToast(msg);
 const me = () => window.getCurrentProfile();
 const isStaff = p => !!p && ['admin', 'moderator'].includes(p.role);
 
-const SELLER = 'seller:profiles!listings_seller_id_fkey(id, username, display_name, avatar_url, page_name, facebook_url, line_id)';
+const SELLER = 'seller:profiles!listings_seller_id_fkey(id, username, display_name, avatar_url, page_name)';
 const CARD_COLS = `id, seller_id, seller_code, title, category, beetle, price, image_url, status, created_at, ${SELLER}`;
 const PAGE = 40;
 const KEEP_DAYS = 7; /* ต้องตรงกับ sql/listings_cleanup.sql */
@@ -218,6 +218,7 @@ function renderDetail(l) {
         <p class="au-fine" style="margin-top:12px"><span>โพสต์เมื่อ</span> <span>${fmtDay(l.created_at)}</span></p></section>
     </div>`;
   bindGallery(root, l);
+  fillContacts(root);
   $('#mk-back').addEventListener('click', () => window.go('market'));
   root.querySelectorAll('.mk-share').forEach(b => b.addEventListener('click', () => share(l)));
   root.querySelectorAll('.mk-status button').forEach(b => b.addEventListener('click', async () => {
