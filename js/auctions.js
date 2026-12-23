@@ -458,7 +458,7 @@ async function refreshDetail(id) {
 
 /* แชร์ลิงก์ประมูล: มือถือเปิดเมนูแชร์ของเครื่อง (Facebook/Line ฯลฯ) คอมคัดลอกลิงก์ */
 async function shareAuction(a) {
-  const url = `${location.origin}${location.pathname}#auction/${a.id}`;
+  const url = window.shareUrl('a', a.id);
   const text = `ประมูล ${a.title} ราคาตอนนี้ ${baht(a.current_price)} ที่ LIANGDUANG`;
   if (navigator.share) {
     try { await navigator.share({ title: a.title, text, url }); return; }
@@ -537,7 +537,7 @@ function photoPicker(btn) {
 }
 
 /* ประหยัดโควตา Supabase: รูปเต็มย่อเหลือด้านยาว 1080px (webp)
-   หน้ารวมใช้รูปปกขนาดเล็ก 520px แยกต่างหาก รูปเต็มโหลดเฉพาะตอนเปิดดูรายละเอียด */
+   หน้ารวมใช้รูปปกขนาดเล็ก 640px แยกต่างหาก (jpeg เพราะใช้เป็นรูปตัวอย่างลิงก์ใน Line / Facebook ด้วย) รูปเต็มโหลดเฉพาะตอนเปิดดูรายละเอียด */
 async function uploadPhotos(files, r2Only = false) {
   const stamp = Date.now();
   const up = async (blob, name) => {
@@ -552,7 +552,7 @@ async function uploadPhotos(files, r2Only = false) {
     return sb.storage.from('auction-images').getPublicUrl(path).data.publicUrl;
   };
   const [thumb, ...full] = await Promise.all([
-    window.resizeImage(files[0].file, 520, 0.7, 'image/webp').then(b => up(b, 'cover')),
+    window.resizeImage(files[0].file, 640, 0.7, 'image/jpeg').then(b => up(b, 'cover')),
     ...files.map((f, i) => window.resizeImage(f.file, 1080, 0.76, 'image/webp').then(b => up(b, i + 1))),
   ]);
   return { imageUrl: thumb, imageUrls: full };

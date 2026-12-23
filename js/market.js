@@ -239,7 +239,7 @@ function renderDetail(l) {
 }
 
 async function share(l) {
-  const url = `${location.origin}${location.pathname}#market/${l.id}`;
+  const url = window.shareUrl('m', l.id);
   if (navigator.share) {
     try { await navigator.share({ title: l.title, text: `ขาย ${l.title} ราคา ${baht(l.price)} ที่ LIANGDUANG`, url }); return; }
     catch (err) { if (err && err.name === 'AbortError') return; }

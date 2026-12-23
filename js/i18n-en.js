@@ -330,6 +330,7 @@ window.LD_EN = {
   "เล่าประสบการณ์ซื้อขาย (ไม่บังคับ)": "Share how the trade went (optional)",
   "ลบรีวิวของฉัน": "Delete my review",
   "{0} ดาว": "{0} stars",
+  "ลิงก์ที่กดแชร์จากประมูล ตลาด และกระทู้สั้นลง และส่งใน Line หรือ Facebook แล้วโชว์รูป ชื่อ และราคาของรายการนั้น ลิงก์เดิมที่แชร์ไปแล้วยังเปิดได้": "Links shared from auctions, the market and the forum are shorter, and show the item's photo, name and price in Line or Facebook. Links you already shared still work",
   "รีวิวผู้ขายได้จากหน้าโปรไฟล์เลย เปิดโปรไฟล์ผู้ขายที่ผูกรหัส TWB แล้วกดแท็บ {0} แก้หรือลบรีวิวของตัวเองทีหลังได้": "Review sellers right from their profile. Open the profile of a seller with a linked TWB code and tap the {0} tab. You can edit or delete your own review later",
   "ส่งรีวิว": "Submit review",
   "ลบรีวิว": "Delete review",
