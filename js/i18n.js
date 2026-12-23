@@ -39,7 +39,7 @@
   window.ldNorm = norm;
 
   const ATTRS = ['placeholder', 'aria-label', 'title'];
-  const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'NOSCRIPT']);
+  const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT']);
   function walk(root) {
     if (root.nodeType === 3) { const out = tr(root.nodeValue); if (out != null && out !== root.nodeValue) root.nodeValue = out; return; }
     if (root.nodeType !== 1 || SKIP.has(root.tagName) || root.closest('[data-no-tr]')) return;
@@ -48,6 +48,7 @@
       if (v) { const out = tr(v); if (out != null && out !== v) root.setAttribute(a, out); }
     }
     if (root.tagName === 'INPUT' && /^(button|submit)$/i.test(root.type) && root.value) { const out = tr(root.value); if (out) root.value = out; }
+    if (root.tagName === 'TEXTAREA') return; /* แปลแค่ placeholder ไม่แตะข้อความที่พิมพ์ไว้ */
     for (let c = root.firstChild; c; c = c.nextSibling) walk(c);
   }
 
