@@ -740,15 +740,21 @@ async function showProfile(id) {
           <button type="submit" class="btn primary">ขอผูกรหัส</button></form>`;
   }
 
+  const fromAdmin = !isMe && !!window.ldFromAdmin && window.ldFromAdmin(p.id);
+  /* แอดมินเห็นสถานะผูกรหัสของสมาชิกทุกคน (คนอื่นเห็นแค่ป้ายของคนที่ผูกแล้ว) */
+  const staffTwb = !isMe && !p.twb_code && mine && ['admin', 'moderator'].includes(mine.role)
+    ? (p.twb_requested
+      ? `<span class="ad-st pending"><i class="ph-fill ph-hourglass-medium"></i><span>รออนุมัติ</span> ${esc(p.twb_requested)}</span>`
+      : '<span class="ad-st">ยังไม่ผูกรหัส</span>') : '';
   root.innerHTML = `
-    ${isMe ? '' : '<button type="button" class="mb-back" id="pf-back"><i class="ph ph-arrow-left"></i>ย้อนกลับ</button>'}
+    ${isMe ? '' : '<button type="button" class="mb-back" id="pf-back"><i class="ph ph-arrow-left"></i>' + (fromAdmin ? 'กลับไปแผงควบคุม' : 'ย้อนกลับ') + '</button>'}
     <section class="pf-card">
       <div class="pf-cover"></div>
       <div class="pf-main">
         <div class="pf-avatar">${avatarHTML(p)}</div>
         <div class="pf-id">
           <div class="pf-name"><h1>${esc(nameOf(p))}</h1>
-            ${p.twb_code ? `<span class="pf-twb"><i class="ph-fill ph-seal-check"></i>${esc(p.twb_code)} ยืนยันแล้ว</span>` : ''}</div>
+            ${p.twb_code ? `<span class="pf-twb"><i class="ph-fill ph-seal-check"></i>${esc(p.twb_code)} ยืนยันแล้ว</span>` : staffTwb}</div>
           <div class="pf-meta">${[p.page_name && esc(p.page_name), p.province && esc(p.province),
             fb && `<a href="${esc(fb)}" target="_blank" rel="noopener"><i class="ph-fill ph-facebook-logo"></i> Facebook</a>`,
             p.line_id && `Line: ${esc(p.line_id)}`].filter(Boolean).join(' · ')}</div>
@@ -788,7 +794,10 @@ async function showProfile(id) {
     root.querySelector('.pf-list').innerHTML = bodyFor(prof.tab);
   }));
   const back = $('#pf-back');
-  if (back) back.addEventListener('click', () => (history.length > 1 ? history.back() : window.go('auction')));
+  if (back) back.addEventListener('click', () => {
+    if (history.length > 1) history.back(); else window.go('auction');
+    if (fromAdmin) window.ldOpenAdmin();
+  });
   const edit = $('#pf-edit'); if (edit) edit.addEventListener('click', () => window.openProfileModal());
   const out = $('#pf-logout'); if (out) out.addEventListener('click', () => window.ldLogout && window.ldLogout());
   const adm = $('#pf-admin'); if (adm) adm.addEventListener('click', () => window.ldOpenAdmin && window.ldOpenAdmin());

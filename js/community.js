@@ -125,6 +125,8 @@ window.openAuthModal = mode => openAuthModal(mode);
 window.openProfileModal = () => openProfileModal();
 window.ldLogout = () => handleLogout();
 window.ldOpenAdmin = () => openAdminModal();
+/* แอดมินเปิดโปรไฟล์นี้มาจากแผงควบคุมหรือไม่ (auctions.js ใช้ทำปุ่มกลับไปแผงควบคุม) */
+window.ldFromAdmin = id => adminView.from === id;
 window.resizeImage = (f, d, q, t) => resizeImage(f, d, q, t);
 window.ldPrepareImage = f => prepareImage(f);
 window.ldToast = msg => toast(msg);
@@ -353,6 +355,9 @@ function openProfileModal() {
   });
 }
 
+/* จำตัวกรอง คำค้น และตำแหน่งที่เลื่อนไว้ ให้กลับจากหน้าโปรไฟล์มาดูต่อที่เดิมได้ */
+const adminView = { filter: 'all', q: '', from: null, scroll: 0 };
+
 async function openAdminModal() {
   $('#modal-slot').innerHTML = `
   <div class="modal-overlay" id="admin-overlay">
@@ -365,6 +370,32 @@ async function openAdminModal() {
   $('#admin-close').addEventListener('click', closeModal);
   $('#admin-overlay').addEventListener('click', e => { if (e.target.id === 'admin-overlay') closeModal(); });
   await loadAdminData();
+  const box = $('#admin-overlay .modal');
+  if (box) box.scrollTop = adminView.scroll;
+  adminView.scroll = 0;
+}
+
+/* กดชื่อสมาชิกในแผงควบคุม: ปิดแผงแล้วไปหน้าโปรไฟล์ (กด Ctrl/⌘ หรือปุ่มกลางเมาส์ เปิดแท็บใหม่ได้ตามปกติ) */
+function openMemberFromAdmin(e) {
+  const a = e.target.closest('a[data-member]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  adminView.scroll = $('#admin-overlay .modal').scrollTop;
+  adminView.from = a.dataset.member;
+  closeModal();
+  window.go('profile/' + a.dataset.member);
+}
+
+function filterMembers() {
+  const q = adminView.q.trim().toLowerCase();
+  let shown = 0;
+  document.querySelectorAll('#admin-members tr').forEach(tr => {
+    const ok = (adminView.filter === 'all' || tr.dataset.st === adminView.filter) && (!q || tr.dataset.q.includes(q));
+    tr.hidden = !ok;
+    if (ok) shown++;
+  });
+  $('#admin-none').hidden = shown > 0;
+  document.querySelectorAll('.ad-chip').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === adminView.filter)));
 }
 
 async function loadAdminData() {
@@ -463,6 +494,10 @@ function renderAdminBody(members) {
   pending.forEach(m => { const k = normCode(m.twb_requested); reqCount[k] = (reqCount[k] || 0) + 1; });
   const ownerText = m => (owners[normCode(m.twb_requested)] || []).filter(o => o.id !== m.id)
     .map(o => `<b>${esc(o.display_name || o.username)}</b> (${esc(o.twb_code)})`).join(', ');
+  const status = m => (m.twb_code ? 'linked' : m.twb_requested ? 'pending' : 'none');
+  const count = s => members.filter(m => status(m) === s).length;
+  const nameLink = m => `<a class="ad-name" href="#profile/${esc(m.id)}" data-member="${esc(m.id)}" data-no-tr>${esc(m.display_name || m.username || 'สมาชิก')}</a>`;
+  const avatar = m => (/^https:\/\//i.test(m.avatar_url || '') ? `<img src="${esc(m.avatar_url)}" alt="" loading="lazy">` : '<i class="ph-fill ph-user"></i>');
   body.innerHTML = `
     <p class="sub">สมาชิกทั้งหมด ${members.length} คน · ผูกรหัส TWB แล้ว ${linked} คน</p>
     ${pending.length ? `
@@ -471,7 +506,7 @@ function renderAdminBody(members) {
       <p style="margin:0 0 10px">เช็คกับรายชื่อใน Google Sheet ว่ารหัสและเบอร์โทรตรงกัน ก่อนกดอนุมัติ</p>
       ${pending.map(m => `
         <div class="admin-req" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px dashed var(--border)">
-          <span style="flex:1;min-width:180px"><b>${esc(m.display_name || m.username)}</b>
+          <span style="flex:1;min-width:180px">${nameLink(m)}
             <span style="color:var(--text-3)"> · ${esc(m.page_name || '-')}</span>
             ${/^https:\/\//i.test(m.facebook_url || '') ? ` · <a href="${esc(m.facebook_url)}" target="_blank" rel="noopener">Facebook</a>` : ''}<br>
             ขอผูก <b>${esc(canonCode(m.twb_requested))}</b>${canonCode(m.twb_requested) !== m.twb_requested ? ` <span style="color:var(--text-3)">(กรอกมาเป็น ${esc(m.twb_requested)})</span>` : ''} · เบอร์ <b>${esc(m.twb_phone || '-')}</b></span>
@@ -481,16 +516,24 @@ function renderAdminBody(members) {
           <button type="button" class="btn primary twb-approve" data-id="${m.id}" data-code="${esc(canonCode(m.twb_requested))}"
             data-taken="${ownerText(m) ? '1' : ''}">อนุมัติ</button>
           <button type="button" class="btn ghost twb-reject" data-id="${m.id}">ปฏิเสธ</button>
+          <a class="btn ghost" href="#profile/${esc(m.id)}" data-member="${esc(m.id)}"><i class="ph ph-user"></i>ดูโปรไฟล์</a>
         </div>`).join('')}
     </div>` : ''}
+    <div class="ad-tools">
+      <input type="search" id="admin-q" placeholder="ค้นหาชื่อ เพจ หรือรหัส TWB" aria-label="ค้นหาสมาชิก" value="${esc(adminView.q)}">
+      <div class="ad-chips">${[['all', 'ทั้งหมด', members.length], ['linked', 'ผูกรหัสแล้ว', linked], ['none', 'ยังไม่ผูกรหัส', count('none')], ['pending', 'รออนุมัติ', count('pending')]]
+    .map(([k, l, n]) => `<button type="button" class="ad-chip" data-f="${k}"><span>${l}</span> <b>${n}</b></button>`).join('')}</div>
+    </div>
     <table class="rank-table admin-table">
-      <thead><tr><th>ชื่อ</th><th>เพจ</th><th>รหัส TWB</th><th>สิทธิ์</th></tr></thead>
-      <tbody>
+      <thead><tr><th>สมาชิก</th><th>รหัส TWB</th><th>สิทธิ์</th></tr></thead>
+      <tbody id="admin-members">
         ${members.map(m => `
-          <tr>
-            <td><b>${esc(m.display_name || m.username)}</b></td>
-            <td style="color:var(--text-3)">${esc(m.page_name || '-')}</td>
-            <td>${m.twb_code ? `${esc(m.twb_code)} <button type="button" class="mb-link twb-unlink" data-id="${m.id}" data-code="${esc(m.twb_code)}">ยกเลิก</button>` : '-'}</td>
+          <tr data-st="${status(m)}" data-q="${esc([m.display_name, m.username, m.page_name, m.twb_code, m.twb_requested].filter(Boolean).join(' ').toLowerCase())}">
+            <td><div class="ad-who"><span class="sp-av">${avatar(m)}</span>
+              <span>${nameLink(m)}${m.page_name ? `<small data-no-tr>${esc(m.page_name)}</small>` : ''}</span></div></td>
+            <td>${m.twb_code ? `<span class="ad-st linked"><i class="ph-fill ph-seal-check"></i>${esc(m.twb_code)}</span> <button type="button" class="mb-link twb-unlink" data-id="${m.id}" data-code="${esc(m.twb_code)}">ยกเลิก</button>`
+    : m.twb_requested ? `<span class="ad-st pending"><i class="ph-fill ph-hourglass-medium"></i><span>รออนุมัติ</span> ${esc(canonCode(m.twb_requested))}</span>`
+      : '<span class="ad-st">ยังไม่ผูกรหัส</span>'}</td>
             <td>
               <select class="role-select" data-id="${m.id}" ${(!isAdmin || m.id === state.user.id) ? 'disabled' : ''}>
                 <option value="member" ${m.role === 'member' ? 'selected' : ''}>สมาชิก</option>
@@ -500,7 +543,12 @@ function renderAdminBody(members) {
             </td>
           </tr>`).join('')}
       </tbody>
-    </table>`;
+    </table>
+    <p class="pf-none" id="admin-none" hidden>ไม่พบสมาชิกที่ตรงกับที่ค้นหา</p>`;
+  filterMembers();
+  body.onclick = openMemberFromAdmin;
+  $('#admin-q').addEventListener('input', e => { adminView.q = e.target.value; filterMembers(); });
+  body.querySelectorAll('.ad-chip').forEach(b => b.addEventListener('click', () => { adminView.filter = b.dataset.f; filterMembers(); }));
   checkTwbRequests(body);
   const setCode = async (btn, id, code, msg) => {
     btn.disabled = true;
@@ -631,6 +679,7 @@ document.addEventListener('focusout', () => setTimeout(() => {
 /* ลิงก์แบบ #auction/<id>, #profile/<id>, #credit แชร์ลงกลุ่ม Facebook ได้ */
 function route() {
   const [tab, arg] = decodeURIComponent(location.hash.replace(/^#/, '')).split('/');
+  if (arg !== adminView.from) adminView.from = null;
   switchTab(tab || 'auction', arg || null);
   window.ldScroller().scrollTo(0, 0);
 }
