@@ -230,7 +230,7 @@ function renderAuthSlot() {
       ? `<img src="${esc(state.profile.avatar_url)}" alt="">`
       : `<i class="ph-fill ph-user-circle"></i>`;
     slot.innerHTML = `
-      <button type="button" class="user-chip" id="open-profile-btn">${avatar}${esc(state.profile.display_name || state.profile.username)}</button>`;
+      <button type="button" class="user-chip" id="open-profile-btn">${avatar}<span>${esc(state.profile.display_name || state.profile.username)}</span></button>`;
     $('#open-profile-btn').addEventListener('click', () => window.go('profile'));
   } else {
     slot.innerHTML = `<button type="button" class="btn primary" id="login-btn">เข้าสู่ระบบ</button>`;
@@ -428,8 +428,9 @@ const nameHint = (mine, sheet) => {
 let approvedCache = null;
 async function sheetSellers() {
   if (!approvedCache) {
-    approvedCache = fetch(`${window.SELLER_API_URL}?page=api&action=approvedSellers`).then(r => r.json())
-      .then(j => (j.ok ? j.items || [] : [])).catch(() => []);
+    approvedCache = window.ldSellerApi('action=approvedSellers')
+      .then(j => { if (!j.ok) throw new Error(j.message || 'โหลดรายชื่อผู้ขายไม่สำเร็จ'); return j.items || []; })
+      .catch(err => { approvedCache = null; throw err; }); /* ผู้เรียกจะขึ้นว่าเช็คไม่สำเร็จ ไม่ใช่ "ไม่พบรหัส" */
   }
   return approvedCache;
 }

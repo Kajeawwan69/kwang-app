@@ -63,16 +63,34 @@ function starsHTML(rating, size) {
 
 const state = { sellers: null, loadError: null, query: '' };
 
+/* Google Script ตอบช้าหรือหลุดเป็นครั้งคราว (Safari ขึ้นว่า "Load failed") จึงลองใหม่ให้เองก่อนแจ้งผู้ใช้ */
+async function sellerApi(params, tries = 3) {
+  for (let n = 1; ; n++) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 20000);
+    try {
+      const res = await fetch(`${SELLER_API_URL}?page=api&${params}`, { signal: ctl.signal });
+      return await res.json();
+    } catch {
+      if (n >= tries) throw new Error('เชื่อมต่อระบบรหัสสมาชิกไม่สำเร็จ ลองใหม่อีกครั้ง');
+    } finally {
+      clearTimeout(timer);
+    }
+    await new Promise(r => setTimeout(r, n * 800));
+  }
+}
+window.ldSellerApi = sellerApi; /* แผงแอดมิน (community.js) ใช้ร่วม */
+
 async function fetchSellers() {
   if (state.sellers) return state.sellers;
+  state.loadError = null;
   try {
-    const res = await fetch(`${SELLER_API_URL}?page=api&action=approvedSellers`);
-    const json = await res.json();
+    const json = await sellerApi('action=approvedSellers');
     if (!json.ok) throw new Error(json.message || 'โหลดรายชื่อผู้ขายไม่สำเร็จ');
     state.sellers = json.items || [];
   } catch (err) {
-    state.loadError = err.message || 'เชื่อมต่อระบบรหัสสมาชิกไม่สำเร็จ ลองใหม่อีกครั้ง';
-    state.sellers = [];
+    state.loadError = err.message;
+    return []; /* ไม่จำผลที่โหลดไม่สำเร็จ เข้าหน้านี้ใหม่หรือกดลองใหม่จะโหลดอีกครั้ง */
   }
   return state.sellers;
 }
@@ -105,7 +123,7 @@ function phoneVariants(phone) {
 }
 async function fetchMyStatus(phone) {
   const results = await Promise.all(phoneVariants(phone).map(v =>
-    fetch(`${SELLER_API_URL}?page=api&action=myStatus&phone=${encodeURIComponent(v)}`).then(r => r.json()).catch(() => null)));
+    sellerApi(`action=myStatus&phone=${encodeURIComponent(v)}`, 2).catch(() => null)));
   const ok = results.filter(j => j && j.ok);
   if (!ok.length) throw new Error((results.find(j => j && j.message) || {}).message || 'ตรวจสอบสถานะไม่สำเร็จ');
   const seen = new Set();
@@ -244,7 +262,8 @@ async function renderList(root) {
 
   if (state.loadError) {
     root.innerHTML = `<div class="sc-intro-actions" style="margin-bottom:12px"><a class="btn sr-btn-red sc-apply-btn" href="#credit/scam"><i class="ph-fill ph-siren"></i>แจ้งเตือนคนโกง</a></div>`
-      + `<div class="mb-empty"><i class="ph-fill ph-plug"></i><p>${esc(state.loadError)}</p></div>` + verifiedHTML(linked, ratingMap);
+      + `<div class="mb-empty"><i class="ph-fill ph-plug"></i><p>${esc(state.loadError)}</p><button type="button" class="btn primary" id="sc-retry">ลองใหม่</button></div>` + verifiedHTML(linked, ratingMap);
+    $('#sc-retry').addEventListener('click', () => renderList(root));
     return;
   }
 
@@ -332,6 +351,11 @@ async function renderDetail(root, code, masked = false) {
   root.innerHTML = `<div class="skel skel-row"></div><div class="skel skel-row"></div><div class="skel skel-row"></div>`;
   const sellers = await fetchSellers();
   const seller = sellers.find(s => s.code === code);
+  if (state.loadError) {
+    root.innerHTML = `<div class="mb-empty"><i class="ph-fill ph-plug"></i><p>${esc(state.loadError)}</p><button type="button" class="btn primary" id="sc-retry">ลองใหม่</button></div>`;
+    $('#sc-retry').addEventListener('click', () => renderDetail(root, code, masked));
+    return;
+  }
   if (!seller) { root.innerHTML = '<div class="empty">ไม่พบผู้ขายรายนี้</div>'; return; }
 
   const [ratingMap, reviews] = await Promise.all([fetchRatingMap(), fetchReviews(code)]);

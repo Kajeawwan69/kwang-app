@@ -56,7 +56,7 @@
     if (document.getElementById('ld-lang')) return;
     const b = document.createElement('button');
     b.type = 'button'; b.id = 'ld-lang'; b.setAttribute('data-no-tr', '');
-    b.textContent = lang === 'en' ? 'ภาษาไทย' : 'EN';
+    b.textContent = lang === 'en' ? 'ไทย' : 'EN';
     b.setAttribute('aria-label', lang === 'en' ? 'เปลี่ยนเป็นภาษาไทย' : 'Switch to English');
     b.style.cssText = 'border:1px solid rgba(215,182,91,.55);background:transparent;color:#E8CF8E;border-radius:999px;padding:6px 12px;font:500 13px Kanit,system-ui,sans-serif;cursor:pointer;white-space:nowrap';
     b.addEventListener('click', () => { try { localStorage.setItem(KEY, lang === 'en' ? 'th' : 'en'); } catch {} location.reload(); });
