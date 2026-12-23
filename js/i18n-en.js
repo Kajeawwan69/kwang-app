@@ -604,4 +604,13 @@ window.LD_EN = {
   "ใช้งานเว็บไม่ได้จนกว่าแอดมินจะปลดระงับ กรุณาติดต่อแอดมินทาง LINE": "You can't use the site until an admin lifts the suspension. Please contact the admin on LINE.",
   "ติดต่อแอดมินทาง LINE": "Contact admin on LINE",
   "QR code LINE ของแอดมิน": "Admin's LINE QR code",
+  "ผูกรหัสแล้ว": "Code linked",
+  "ยังไม่ผูกรหัส": "No code linked",
+  "รออนุมัติ": "Awaiting approval",
+  "ค้นหาชื่อ เพจ หรือรหัส TWB": "Search name, page or TWB code",
+  "ค้นหาสมาชิก": "Search members",
+  "ไม่พบสมาชิกที่ตรงกับที่ค้นหา": "No members match your search",
+  "กลับไปแผงควบคุม": "Back to admin panel",
+  "สมาชิกทั้งหมด {0} คน · ผูกรหัส TWB แล้ว {1} คน": "{0} members · {1} with a linked TWB code",
+  "สิทธิ์": "Role",
 };
