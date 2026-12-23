@@ -13,59 +13,86 @@ const me = () => window.getCurrentProfile();
 const isStaff = p => !!p && ['admin', 'moderator'].includes(p.role);
 
 const SELLER = 'seller:profiles!listings_seller_id_fkey(id, username, display_name, avatar_url, page_name, facebook_url, line_id)';
-const CARD_COLS = `id, seller_id, seller_code, title, category, price, image_url, status, created_at, ${SELLER}`;
+const CARD_COLS = `id, seller_id, seller_code, title, category, beetle, price, image_url, status, created_at, ${SELLER}`;
 const PAGE = 40;
+const KEEP_DAYS = 7; /* ต้องตรงกับ sql/listings_cleanup.sql */
 const STATUS = { active: 'พร้อมขาย', reserved: 'ติดจอง', sold: 'ขายแล้ว' };
+/* ชนิดด้วงชุดเดียวกับห้องกระทู้ ใช้โลโก้เดียวกัน */
+const BEETLES = { rhino: 'ด้วงกว่าง', stag: 'ด้วงคีม', flower: 'ด้วงดอกไม้' };
+const PRICES = { '': 'ทุกราคา', '-500': 'ไม่เกิน ฿500', '500-1000': '฿500 - ฿1,000', '1000-3000': '฿1,000 - ฿3,000', '3000-': '฿3,000 ขึ้นไป', custom: 'กำหนดเอง...' };
+const SORTS = { new: 'ใหม่สุด', cheap: 'ราคาต่ำไปสูง', dear: 'ราคาสูงไปต่ำ' };
 const fmtDay = iso => new Date(iso).toLocaleDateString(window.LD_LOCALE || 'th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
 const badge = (l, cls = '') => l.status === 'active' ? '' : `<span class="au-badge mk-${esc(l.status)} ${cls}">${STATUS[l.status]}</span>`;
+const kindText = l => [BEETLES[l.beetle], l.category].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join(' · ');
+const options = (map, sel) => Object.entries(map).map(([k, t]) => `<option value="${esc(k)}"${k === sel ? ' selected' : ''}>${esc(t)}</option>`).join('');
 
 /* ================= รายการทั้งหมด ================= */
 
-const list = { items: [], filter: 'all', q: '', more: false, req: 0 };
+const NO_FILTER = { q: '', beetle: '', cat: '', price: '', min: '', max: '' };
+const filter = { ...NO_FILTER, sort: 'new' };
+const list = { items: [], total: 0, more: false, req: 0 };
 let current = { tab: null, arg: null };
 
-/* กรองและค้นหาที่ฐานข้อมูล ดึงทีละ 40 รายการ */
+function priceRange() {
+  const [a, b] = filter.price === 'custom' ? [filter.min, filter.max] : filter.price.split('-');
+  let min = Number(a) || 0, max = Number(b) || 0;
+  if (min && max && min > max) [min, max] = [max, min]; /* กรอกสลับช่อง */
+  return [min, max];
+}
+const isFiltering = () => !!(filter.q.trim() || filter.beetle || filter.cat || priceRange().some(Boolean));
+
+/* กรอง ค้นหา และเรียงที่ฐานข้อมูล ดึงทีละ 40 รายการ รายการที่ขายแล้วไม่แสดงในตลาด */
 async function fetchPage(append) {
   const req = ++list.req;
-  let q = sb.from('listings').select(CARD_COLS);
-  q = list.filter === 'sold' ? q.eq('status', 'sold') : q.in('status', ['active', 'reserved']);
-  if (CATEGORIES.includes(list.filter)) q = q.eq('category', list.filter);
-  const word = list.q.trim().replace(/[\\%_]/g, '\\$&');
+  let q = sb.from('listings').select(CARD_COLS, { count: 'exact' }).in('status', ['active', 'reserved']);
+  if (filter.beetle) q = q.eq('beetle', filter.beetle);
+  if (filter.cat) q = q.eq('category', filter.cat);
+  const [min, max] = priceRange();
+  if (min) q = q.gte('price', min);
+  if (max) q = q.lte('price', max);
+  const word = filter.q.trim().replace(/[\\%_]/g, '\\$&');
   if (word) q = q.ilike('title', `%${word}%`);
+  if (filter.sort !== 'new') q = q.order('price', { ascending: filter.sort === 'cheap' });
   const from = append ? list.items.length : 0;
-  const { data, error } = await q.order('created_at', { ascending: false }).order('id').range(from, from + PAGE);
+  const { data, error, count } = await q.order('created_at', { ascending: false }).order('id').range(from, from + PAGE - 1);
   if (req !== list.req) return false; /* มีการกรอง/ค้นหาใหม่กว่านี้แล้ว */
   if (error) throw error;
-  list.more = data.length > PAGE;
-  const page = data.slice(0, PAGE);
   if (append) {
     const have = new Set(list.items.map(l => l.id));
-    list.items.push(...page.filter(l => !have.has(l.id)));
-  } else list.items = page;
+    list.items.push(...data.filter(l => !have.has(l.id)));
+  } else list.items = data;
+  list.total = count || 0;
+  list.more = from + data.length < list.total && data.length > 0;
   return true;
 }
 
 const cardHTML = l => `
-  <a class="au-card${l.status === 'sold' ? ' sold' : ''}" href="#market/${esc(l.id)}">
-    <div class="au-card-photo">${photoHTML(l)}${badge(l, 'mk-st')}</div>
-    <div class="au-card-body">
-      <b data-no-tr>${esc(l.title)}</b>
-      <small data-no-tr>${esc(l.seller_code)} · ${esc(nameOf(l.seller))}</small>
-      <div class="au-card-price"><span>${esc(l.category)}</span><b>${baht(l.price)}</b></div>
+  <a class="mk-card" href="#market/${esc(l.id)}">
+    <div class="mk-card-photo">${photoHTML(l)}${badge(l, 'mk-st')}</div>
+    <div class="mk-card-body">
+      <strong class="mk-card-price">${baht(l.price)}</strong>
+      <b class="mk-card-title" data-no-tr>${esc(l.title)}</b>
+      <small>${kindText(l)}</small>
+      <small class="mk-card-seller"><i class="ph-fill ph-seal-check"></i><span data-no-tr>${esc(nameOf(l.seller))}</span></small>
     </div>
   </a>`;
 
 function renderItems() {
   const box = $('#mk-items');
   if (!box) return;
-  const filtering = list.filter !== 'all' || list.q.trim();
-  box.innerHTML = list.items.length
-    ? `<div class="au-grid">${list.items.map(cardHTML).join('')}</div>
-       ${list.more ? '<div style="text-align:center;margin-top:18px"><button type="button" class="btn ghost" id="mk-more">โหลดเพิ่ม</button></div>' : ''}`
-    : `<div class="mb-empty"><i class="ph-fill ph-storefront"></i>
-        <p>${filtering ? 'ไม่พบรายการที่ตรงกับที่เลือก' : 'ยังไม่มีโพสต์ขาย'}</p></div>`;
-  const more = $('#mk-more');
-  if (more) more.addEventListener('click', () => { more.disabled = true; loadItems(true); });
+  $('#mk-count').textContent = `พบ ${list.total.toLocaleString('en-US')} รายการ`;
+  $('#mk-clear').hidden = !isFiltering();
+  if (list.items.length) {
+    box.innerHTML = `<div class="mk-grid">${list.items.map(cardHTML).join('')}</div>
+      ${list.more ? '<div class="mk-more"><button type="button" class="btn ghost" id="mk-more">โหลดเพิ่ม</button></div>' : ''}`;
+  } else {
+    box.innerHTML = `<div class="mb-empty"><i class="ph-fill ph-storefront"></i>${isFiltering()
+      ? '<p>ไม่พบรายการที่ตรงกับตัวกรอง</p><button type="button" class="btn ghost" id="mk-clear-2">ล้างตัวกรอง</button>'
+      : '<p>ยังไม่มีโพสต์ขาย</p><button type="button" class="btn primary" id="mk-new-2">โพสต์ขายรายการแรก</button>'}</div>`;
+  }
+  const more = $('#mk-more'); if (more) more.addEventListener('click', () => { more.disabled = true; loadItems(true); });
+  const clear = $('#mk-clear-2'); if (clear) clear.addEventListener('click', clearFilters);
+  const first = $('#mk-new-2'); if (first) first.addEventListener('click', openCreate);
 }
 
 async function loadItems(append = false) {
@@ -77,35 +104,56 @@ async function loadItems(append = false) {
   }
 }
 
+function clearFilters() { Object.assign(filter, NO_FILTER); showList(); }
+
 function showList() {
   const root = $('#market-root');
-  const chips = [['all', 'ทั้งหมด'], ...CATEGORIES.map(c => [c, c]), ['sold', 'ขายแล้ว']];
+  const tile = (k, name, img) => `<button type="button" class="mk-kind" data-b="${k}" aria-pressed="${filter.beetle === k}">${img}<span>${name}</span></button>`;
   root.innerHTML = `
     <div class="au-head">
-      <div><div class="au-eyebrow">Marketplace</div><h1 class="au-h1">ตลาดด้วง</h1></div>
+      <div><h1 class="au-h1">ตลาดด้วง</h1><p class="mk-lead">ผู้ขายทุกคนยืนยันรหัส TWB แล้ว</p></div>
       <button type="button" class="btn au-gold" id="mk-new"><i class="ph ph-plus"></i>โพสต์ขาย</button>
     </div>
-    ${window.ldNotice ? window.ldNotice.banner() : ''}
-    <input type="search" class="mk-search" id="mk-q" placeholder="ค้นหาชื่อรายการ" aria-label="ค้นหาชื่อรายการ" maxlength="60" value="${esc(list.q)}">
-    <div class="au-chips" role="group" aria-label="กรองโพสต์ขาย">
-      ${chips.map(([k, t]) => `<button type="button" class="au-chip${list.filter === k ? ' on' : ''}" aria-pressed="${list.filter === k}" data-f="${esc(k)}">${esc(t)}</button>`).join('')}
+    <div class="mk-kinds" role="group" aria-label="ชนิดด้วง">
+      ${tile('', 'ทั้งหมด', '<i class="ph-fill ph-storefront"></i>')}
+      ${Object.entries(BEETLES).map(([k, t]) => tile(k, t, `<img src="img/forum/${k}.webp" alt="" width="52" height="52">`)).join('')}
     </div>
-    <div id="mk-items"><div class="skel skel-row"></div><div class="skel skel-row"></div></div>`;
+    <div class="mk-filters">
+      <div class="mk-q"><i class="ph ph-magnifying-glass"></i><input type="search" id="mk-q" placeholder="ค้นหาชื่อรายการ" aria-label="ค้นหาชื่อรายการ" maxlength="60" value="${esc(filter.q)}"></div>
+      <label><span>ประเภท</span><select id="mk-fcat">${options({ '': 'ทุกประเภท', ...Object.fromEntries(CATEGORIES.map(c => [c, c])) }, filter.cat)}</select></label>
+      <label><span>ราคา</span><select id="mk-fprice">${options(PRICES, filter.price)}</select></label>
+      <div class="mk-range" id="mk-range"${filter.price === 'custom' ? '' : ' hidden'}>
+        <input type="number" id="mk-min" inputmode="numeric" min="0" placeholder="ต่ำสุด (บาท)" aria-label="ราคาต่ำสุด" value="${esc(filter.min)}">
+        <span>ถึง</span>
+        <input type="number" id="mk-max" inputmode="numeric" min="0" placeholder="สูงสุด (บาท)" aria-label="ราคาสูงสุด" value="${esc(filter.max)}">
+      </div>
+    </div>
+    <div class="mk-bar"><span id="mk-count" role="status"></span>
+      <button type="button" class="mb-link" id="mk-clear" hidden>ล้างตัวกรอง</button>
+      <select id="mk-sort" aria-label="เรียงตาม">${options(SORTS, filter.sort)}</select></div>
+    <div id="mk-items"><div class="skel skel-row"></div><div class="skel skel-row"></div></div>
+    <button type="button" class="mk-law" data-ldn-open><i class="ph-fill ph-warning-octagon"></i><span>ห้ามขายแมลงคุ้มครอง 20 ชนิด กดดูรายชื่อ</span></button>`;
   $('#mk-new').addEventListener('click', openCreate);
-  root.querySelectorAll('.au-chip').forEach(b => b.addEventListener('click', () => {
-    list.filter = b.dataset.f;
-    root.querySelectorAll('.au-chip').forEach(c => {
-      c.classList.toggle('on', c === b);
-      c.setAttribute('aria-pressed', String(c === b));
-    });
+  $('#mk-clear').addEventListener('click', clearFilters);
+  root.querySelectorAll('.mk-kind').forEach(b => b.addEventListener('click', () => {
+    filter.beetle = b.dataset.b;
+    root.querySelectorAll('.mk-kind').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
     loadItems();
   }));
+  $('#mk-fcat').addEventListener('change', e => { filter.cat = e.target.value; loadItems(); });
+  $('#mk-sort').addEventListener('change', e => { filter.sort = e.target.value; loadItems(); });
+  $('#mk-fprice').addEventListener('change', e => {
+    filter.price = e.target.value;
+    $('#mk-range').hidden = filter.price !== 'custom';
+    if (filter.price === 'custom') $('#mk-min').focus();
+    loadItems();
+  });
   let wait = null;
-  $('#mk-q').addEventListener('input', e => {
-    list.q = e.target.value;
+  [['#mk-q', 'q'], ['#mk-min', 'min'], ['#mk-max', 'max']].forEach(([sel, key]) => $(sel).addEventListener('input', e => {
+    filter[key] = e.target.value;
     clearTimeout(wait);
     wait = setTimeout(loadItems, 300);
-  });
+  }));
   loadItems();
 }
 
@@ -135,6 +183,7 @@ function renderDetail(l) {
     action = `
       <div class="mk-status" role="group" aria-label="สถานะโพสต์ขาย">${Object.entries(STATUS).map(([k, t]) =>
         `<button type="button" data-st="${k}" aria-pressed="${l.status === k}">${t}</button>`).join('')}</div>
+      ${l.status === 'sold' ? `<div class="au-note"><span>ไม่แสดงในตลาดแล้ว ระบบจะลบโพสต์และรูปให้เองหลังวันที่</span> <b>${fmtDay(new Date(l.updated_at).getTime() + KEEP_DAYS * 86400e3)}</b> <span>ถ้ากดผิด เปลี่ยนสถานะกลับได้ก่อนวันนั้น</span></div>` : ''}
       <button type="button" class="btn primary mk-share" style="justify-content:center"><i class="ph-fill ph-share-network"></i>แชร์โพสต์ขายนี้</button>
       <div class="mk-own">
         ${l.status === 'sold' ? '' : '<button type="button" class="btn ghost" id="mk-edit"><i class="ph ph-pencil-simple"></i>แก้ไข</button>'}
@@ -153,7 +202,7 @@ function renderDetail(l) {
     <div class="au-detail">
       <div class="au-detail-photo">${galleryHTML(l)}</div>
       <div class="au-detail-info">
-        <div class="au-badges">${badge(l)}<span class="au-badge au-badge-cat">${esc(l.category)}</span></div>
+        <div class="au-badges">${badge(l)}${BEETLES[l.beetle] ? `<span class="au-badge au-badge-cat">${BEETLES[l.beetle]}</span>` : ''}<span class="au-badge au-badge-cat">${esc(l.category)}</span></div>
         <h1 class="au-h1" data-no-tr>${esc(l.title)}</h1>
         <div class="mk-price">${baht(l.price)}</div>
         <a class="au-seller" href="#profile/${esc(l.seller_id)}">
@@ -176,7 +225,7 @@ function renderDetail(l) {
     root.querySelectorAll('.mk-status button').forEach(x => { x.disabled = true; });
     const { error } = await sb.rpc('set_listing_status', { p_id: l.id, p_status: b.dataset.st });
     toast(error ? error.message : 'เปลี่ยนสถานะแล้ว');
-    if (current.tab === 'market' && current.arg === l.id) renderDetail(error ? l : { ...l, status: b.dataset.st });
+    if (current.tab === 'market' && current.arg === l.id) renderDetail(error ? l : { ...l, status: b.dataset.st, updated_at: new Date().toISOString() });
   }));
   const edit = $('#mk-edit'); if (edit) edit.addEventListener('click', () => openEdit(l));
   const del = $('#mk-del'); if (del) del.addEventListener('click', async () => {
@@ -205,12 +254,13 @@ const fieldsHTML = (l = {}) => `
   <label for="mk-title">ชื่อรายการ *</label><input id="mk-title" required minlength="3" maxlength="80" placeholder="เช่น เฮอร์คิวลิส ตัวผู้ 150 mm" value="${esc(l.title)}">
   <div class="au-2col">
     <div><label for="mk-price">ราคาขาย (บาท) *</label><input id="mk-price" type="number" inputmode="numeric" min="1" max="10000000" step="1" required value="${esc(l.price)}"></div>
-    <div><label for="mk-cat">หมวด</label><select id="mk-cat">${CATEGORIES.map(c => `<option${c === l.category ? ' selected' : ''}>${c}</option>`).join('')}</select></div>
+    <div><label for="mk-cat">ประเภท</label><select id="mk-cat">${CATEGORIES.map(c => `<option${c === l.category ? ' selected' : ''}>${c}</option>`).join('')}</select></div>
   </div>
+  <label for="mk-beetle">ชนิดด้วง *</label><select id="mk-beetle" required>${l.beetle ? '' : '<option value="">เลือกชนิดด้วง</option>'}${options({ ...BEETLES, other: 'อื่นๆ / ไม่ใช่ด้วง' }, l.beetle)}</select>
   <label for="mk-desc">รายละเอียด</label><textarea id="mk-desc" maxlength="1000" rows="4" placeholder="ขนาด อายุ สายเลือด จำนวนที่มี ค่าส่ง">${esc(l.description)}</textarea>
   <div class="err" id="mk-err" role="alert"></div>`;
 const fieldValues = () => ({
-  p_title: $('#mk-title').value.trim(), p_category: $('#mk-cat').value,
+  p_title: $('#mk-title').value.trim(), p_category: $('#mk-cat').value, p_beetle: $('#mk-beetle').value,
   p_description: $('#mk-desc').value.trim(), p_price: Number($('#mk-price').value),
 });
 function openModal(html) {

@@ -11,6 +11,7 @@ create table if not exists public.listings (
   seller_code text not null,
   title text not null check (char_length(title) between 3 and 80),
   category text not null check (category in ('ตัวเต็มวัย', 'ตัวอ่อน', 'อุปกรณ์การเลี้ยง', 'ของสะสม', 'อื่นๆ')),
+  beetle text not null check (beetle in ('rhino', 'stag', 'flower', 'other')), -- ด้วงกว่าง / ด้วงคีม / ด้วงดอกไม้ / อื่นๆ (ชุดเดียวกับห้องกระทู้)
   description text not null default '' check (char_length(description) <= 1000),
   price integer not null check (price between 1 and 10000000),
   image_url text,
@@ -20,6 +21,7 @@ create table if not exists public.listings (
   updated_at timestamptz not null default now()
 );
 create index if not exists listings_status_idx on public.listings (status, created_at desc);
+create index if not exists listings_price_idx on public.listings (status, price);
 create index if not exists listings_seller_idx on public.listings (seller_id, created_at desc);
 
 -- ใครเห็นโพสต์นี้ได้บ้าง: security definer เพราะคนทั่วไปอ่านตาราง account_suspensions ไม่ได้
@@ -46,11 +48,11 @@ drop trigger if exists block_suspended_insert on public.listings;
 create trigger block_suspended_insert before insert on public.listings
   for each row execute function public.block_suspended();
 drop trigger if exists block_suspended_update on public.listings;
-create trigger block_suspended_update before update of title, category, description, price on public.listings
+create trigger block_suspended_update before update of title, category, beetle, description, price on public.listings
   for each row execute function public.block_suspended();
 
 -- ---------- โพสต์ขาย ----------
-create or replace function public.create_listing(p_title text, p_category text, p_description text, p_price integer,
+create or replace function public.create_listing(p_title text, p_category text, p_beetle text, p_description text, p_price integer,
   p_image_url text default null, p_image_urls text[] default '{}')
 returns uuid language plpgsql security definer set search_path = public as $$
 declare me public.profiles; new_id uuid; u text; v_prefix text;
@@ -68,6 +70,7 @@ begin
   p_image_urls := coalesce(p_image_urls, '{}');
   if char_length(p_title) not between 3 and 80 then raise exception 'ชื่อรายการต้องยาว 3-80 ตัวอักษร'; end if;
   if p_category is null or p_category not in ('ตัวเต็มวัย', 'ตัวอ่อน', 'อุปกรณ์การเลี้ยง', 'ของสะสม', 'อื่นๆ') then raise exception 'หมวดไม่ถูกต้อง'; end if;
+  if p_beetle is null or p_beetle not in ('rhino', 'stag', 'flower', 'other') then raise exception 'เลือกชนิดด้วงก่อนครับ'; end if;
   if char_length(p_description) > 1000 then raise exception 'รายละเอียดยาวเกิน 1000 ตัวอักษร'; end if;
   if p_price is null or p_price not between 1 and 10000000 then raise exception 'ราคาขายต้องอยู่ระหว่าง 1 - 10,000,000 บาท'; end if;
   if cardinality(p_image_urls) > 5 then raise exception 'ลงรูปได้สูงสุด 5 รูป'; end if;
@@ -80,14 +83,14 @@ begin
   if (select count(*) from public.listings where seller_id = me.id and created_at > now() - interval '24 hours') >= 20 then
     raise exception 'โพสต์ขายได้ไม่เกิน 20 รายการต่อวัน ลองใหม่พรุ่งนี้ครับ';
   end if;
-  insert into public.listings (seller_id, seller_code, title, category, description, price, image_url, image_urls)
-  values (me.id, me.twb_code, p_title, p_category, p_description, p_price, p_image_url, p_image_urls)
+  insert into public.listings (seller_id, seller_code, title, category, beetle, description, price, image_url, image_urls)
+  values (me.id, me.twb_code, p_title, p_category, p_beetle, p_description, p_price, p_image_url, p_image_urls)
   returning id into new_id;
   return new_id;
 end; $$;
 
 -- ---------- แก้ไข (ผู้ขายเอง ก่อนขายแล้ว) ----------
-create or replace function public.update_listing(p_id uuid, p_title text, p_category text, p_description text, p_price integer)
+create or replace function public.update_listing(p_id uuid, p_title text, p_category text, p_beetle text, p_description text, p_price integer)
 returns void language plpgsql security definer set search_path = public as $$
 declare l public.listings;
 begin
@@ -99,9 +102,10 @@ begin
   p_description := trim(coalesce(p_description, ''));
   if char_length(p_title) not between 3 and 80 then raise exception 'ชื่อรายการต้องยาว 3-80 ตัวอักษร'; end if;
   if p_category is null or p_category not in ('ตัวเต็มวัย', 'ตัวอ่อน', 'อุปกรณ์การเลี้ยง', 'ของสะสม', 'อื่นๆ') then raise exception 'หมวดไม่ถูกต้อง'; end if;
+  if p_beetle is null or p_beetle not in ('rhino', 'stag', 'flower', 'other') then raise exception 'เลือกชนิดด้วงก่อนครับ'; end if;
   if char_length(p_description) > 1000 then raise exception 'รายละเอียดยาวเกิน 1000 ตัวอักษร'; end if;
   if p_price is null or p_price not between 1 and 10000000 then raise exception 'ราคาขายต้องอยู่ระหว่าง 1 - 10,000,000 บาท'; end if;
-  update public.listings set title = p_title, category = p_category, description = p_description, price = p_price, updated_at = now()
+  update public.listings set title = p_title, category = p_category, beetle = p_beetle, description = p_description, price = p_price, updated_at = now()
    where id = p_id;
 end; $$;
 
@@ -119,9 +123,9 @@ begin
   update public.listings set status = p_status, updated_at = now() where id = p_id;
 end; $$;
 
-revoke all on function public.create_listing(text, text, text, integer, text, text[]) from public, anon;
-revoke all on function public.update_listing(uuid, text, text, text, integer) from public, anon;
+revoke all on function public.create_listing(text, text, text, text, integer, text, text[]) from public, anon;
+revoke all on function public.update_listing(uuid, text, text, text, text, integer) from public, anon;
 revoke all on function public.set_listing_status(uuid, text) from public, anon;
-grant execute on function public.create_listing(text, text, text, integer, text, text[]) to authenticated;
-grant execute on function public.update_listing(uuid, text, text, text, integer) to authenticated;
+grant execute on function public.create_listing(text, text, text, text, integer, text, text[]) to authenticated;
+grant execute on function public.update_listing(uuid, text, text, text, text, integer) to authenticated;
 grant execute on function public.set_listing_status(uuid, text) to authenticated;

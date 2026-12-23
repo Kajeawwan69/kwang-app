@@ -769,7 +769,10 @@ async function showProfile(id) {
   const bodyFor = tab => {
     let tabBody = '';
     if (tab === 'selling') tabBody = (selling || []).length ? selling.map(rowHTML).join('') : '<p class="pf-none">ยังไม่มีรายการประมูล</p>';
-    if (tab === 'listings') tabBody = (listings || []).length ? listings.map(window.ldMarket.rowHTML).join('') : '<p class="pf-none">ยังไม่มีโพสต์ขาย</p>';
+    if (tab === 'listings') {
+      const shown = (listings || []).filter(l => isMe || l.status !== 'sold'); /* ขายแล้วเห็นเฉพาะเจ้าของ จนกว่าระบบจะลบ */
+      tabBody = shown.length ? shown.map(window.ldMarket.rowHTML).join('') : '<p class="pf-none">ยังไม่มีโพสต์ขาย</p>';
+    }
     if (tab === 'bidding') tabBody = bidding.length ? bidding.map(rowHTML).join('') : '<p class="pf-none">ยังไม่ได้บิดรายการไหน</p>';
     if (tab === 'spent') {
       const total = spent.reduce((sum, a) => sum + Number(a.current_price || 0), 0);
