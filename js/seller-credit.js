@@ -50,6 +50,8 @@ function confirmDialog({ title, message, confirmLabel = 'ยืนยัน', da
   });
 }
 
+window.ldConfirm = confirmDialog; /* หน้าโปรไฟล์ (auctions.js) ใช้ร่วม */
+
 function starsHTML(rating, size) {
   const r = Math.round(rating || 0);
   let html = '';
