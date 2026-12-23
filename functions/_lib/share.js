@@ -39,10 +39,8 @@ const KINDS = {
   },
   m: {
     table: 'listings', tab: 'market', name: 'ตลาดด้วง',
-    select: 'id,title,image_url,image_urls,price,status',
-    text: l => (l.status === 'active'
-      ? { title: `ขาย: ${l.title}`, desc: `ราคา ${baht(l.price)} · กดดูรายละเอียดและทักผู้ขาย` }
-      : { title: `ปิดการขายแล้ว: ${l.title}`, desc: 'ดูรายการอื่นได้ในตลาด LIANGDUANG' }),
+    select: 'id,title,image_url,image_urls,price',
+    text: l => ({ title: `ขาย: ${l.title}`, desc: `ราคา ${baht(l.price)} · กดดูรายละเอียดและทักผู้ขาย` }), // ที่ขายแล้วฐานข้อมูลไม่ส่งมา (RLS)
   },
   t: {
     table: 'forum_threads', tab: 'forum', name: 'กระทู้คนเลี้ยงด้วง',
@@ -85,7 +83,7 @@ export async function sharePage(key, { params, env }) {
   try { item = await findItem(kind, params.id, env); } catch { failed = true; }
 
   const { title, desc } = item ? kind.text(item)
-    : { title: `${kind.name} — LIANGDUANG`, desc: failed ? 'กดเพื่อเปิดดูที่ LIANGDUANG' : 'ไม่พบรายการนี้ อาจถูกลบไปแล้ว' };
+    : { title: `${kind.name} — LIANGDUANG`, desc: failed ? 'กดเพื่อเปิดดูที่ LIANGDUANG' : 'ไม่พบรายการนี้ อาจขายไปแล้วหรือถูกลบ' };
   const image = item ? pickImage(item) : DEFAULT_IMAGE;
   const target = `/community#${kind.tab}${item ? '/' + item.id : ''}`;
   const url = item ? `${SITE}/${key}/${item.id.replace(/-/g, '').slice(0, 10)}` : `${SITE}/community`;
