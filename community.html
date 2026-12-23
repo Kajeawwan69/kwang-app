@@ -928,6 +928,21 @@ button.mb-tile:hover,.mb-qa-tile:hover,.sc-card:hover,.mb-card:hover{box-shadow:
 .pf-row-end{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .pf-row-end>b{color:var(--leaf);font-variant-numeric:tabular-nums}
 .pf-none{margin:0;padding:24px;text-align:center;color:var(--text-3);background:var(--surface);border-radius:18px;border:1px dashed var(--border)}
+.mk-search{display:block;width:100%;box-sizing:border-box;margin-bottom:12px;padding:12px 16px;border-radius:14px;border:1px solid var(--card-border);background:var(--surface);color:var(--text);font:inherit;font-size:16px}
+.mk-st{position:absolute;top:8px;left:8px}
+.mk-reserved{background:#ffecc4;color:#6d4f00}
+.mk-sold{background:#0d1811;color:#fff}
+.au-card.sold .au-card-photo img{filter:grayscale(.7) brightness(.8)}
+.mk-price{font-size:32px;font-weight:600;line-height:1.2;color:var(--leaf);font-variant-numeric:tabular-nums}
+.mk-status{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--surface-2)}
+.mk-status button{flex:1;min-height:44px;padding:8px 6px;border:none;border-radius:11px;background:transparent;color:var(--text-2);font:inherit;font-size:14px;cursor:pointer}
+.mk-status button[aria-pressed=true]{background:var(--leaf-deep);color:#fff;font-weight:500}
+.mk-own{display:flex;gap:8px;flex-wrap:wrap}
+.mk-own .btn{flex:1 1 140px;justify-content:center}
+.mk-del{color:#b3261e!important}
+.mk-safe{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:var(--surface-2);color:var(--text-2);font-size:13.5px;line-height:1.5}
+.mk-safe i{font-size:20px;flex:none;color:#9a6f00}
+.mk-safe a{color:var(--leaf-deep);font-weight:500;text-decoration:underline}
 /* เดสก์ท็อป: แท็บโปรไฟล์ไปอยู่ล่างซ้ายของแถบข้าง */
 @media(min-width:900px){
   .world-side{display:flex;flex-direction:column}
@@ -1223,6 +1238,7 @@ body.sp-locked{overflow:hidden}
     <div class="world-title"><i class="ph-fill ph-seal-check"></i>LIANGDUANG</div>
     <div class="tabs" id="tabs">
       <button type="button" class="tab active" data-tab="auction"><i class="ph-fill ph-gavel"></i>ประมูล</button>
+      <button type="button" class="tab" data-tab="market"><i class="ph ph-storefront"></i>ตลาด</button>
       <button type="button" class="tab" data-tab="forum"><i class="ph ph-chats-circle"></i>กระทู้</button>
       <button type="button" class="tab" data-tab="credit"><i class="ph ph-shield-check"></i>รหัสซื้อขาย</button>
       <button type="button" class="tab" data-tab="feedback"><i class="ph ph-chat-centered-text"></i>แจ้งข้อเสนอแนะ</button>
@@ -1235,6 +1251,8 @@ body.sp-locked{overflow:hidden}
     <main id="pane-auction">
       <div id="auction-root"></div>
     </main>
+
+    <main id="pane-market" style="display:none"><div id="market-root"></div></main>
 
     <main id="pane-forum" style="display:none"><div id="forum-root" class="fr-wrap"></div></main>
 
@@ -1257,6 +1275,7 @@ body.sp-locked{overflow:hidden}
 <script src="js/scam-reports.js"></script>
 <script src="js/seller-credit.js"></script>
 <script src="js/auctions.js"></script>
+<script src="js/market.js"></script>
 <script src="js/admin-usage.js"></script>
 <script src="js/changelog.js"></script>
 <script src="js/feedback.js"></script>
