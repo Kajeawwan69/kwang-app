@@ -185,6 +185,7 @@ window.LD_EN = {
   "ยอดที่คุณจะบิด": "Your bid",
   "ถ้าชนะ ต้องซื้อจริง": "If I win, I must buy",
   "ฉันจะติดต่อผู้ขายและจ่ายเงินตามยอดที่บิดนี้": "I will contact the seller and pay the amount I bid",
+  "ถ้าชนะ ต้องซื้อจริงตามยอดนี้": "If you win, you must buy at this price",
   "กลับไปแก้": "Go back",
   "ยืนยันบิด": "Place bid",
   "กำลังบิด...": "Placing bid...",
@@ -618,5 +619,5 @@ window.LD_EN = {
   "กลับไปแผงควบคุม": "Back to admin panel",
   "สมาชิกทั้งหมด {0} คน · ผูกรหัส TWB แล้ว {1} คน": "{0} members · {1} with a linked TWB code",
   "สิทธิ์": "Role",
-  "ก่อนบิดจะมีหน้ายืนยัน แสดงยอดเงินและให้ติ๊กรับว่า {0} ก่อนทุกครั้ง": "Every bid now has a confirmation step that shows the amount and asks you to agree that you must buy if you win",
+  "ก่อนบิดจะมีหน้ายืนยัน แสดงยอดเงิน และให้ติ๊กรับว่า {0} ในครั้งแรกของแต่ละรายการ": "Every bid now has a confirmation step that shows the amount. On your first bid in each auction, you also agree that you must buy if you win",
 };

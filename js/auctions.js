@@ -377,8 +377,14 @@ function renderDetail(a, bids) {
   }
 }
 
-/* หน้ายืนยันก่อนบิด: ต้องติ๊กรับว่าจะซื้อจริงก่อน ปุ่มยืนยันถึงกดได้ */
+/* หน้ายืนยันก่อนบิด: ครั้งแรกของแต่ละรายการต้องติ๊กรับว่าจะซื้อจริงก่อน ปุ่มยืนยันถึงกดได้
+   ครั้งต่อไปในรายการเดิมแสดงแค่ยอดเงินให้ยืนยัน (จำไว้ในเครื่อง แยกตามบัญชี) */
+const agreedKey = a => `ld-bid-ok:${me().id}:${a.id}`;
+function hasAgreed(a) { try { return localStorage.getItem(agreedKey(a)) === '1'; } catch { return false; } }
+function saveAgreed(a) { try { localStorage.setItem(agreedKey(a), '1'); } catch {} }
+
 function openBidConfirm(a, amount) {
+  const agreed = hasAgreed(a);
   if (document.activeElement) document.activeElement.blur();
   $('#modal-slot').innerHTML = `
   <div class="modal-overlay" id="au-ov"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="bc-title">
@@ -387,11 +393,11 @@ function openBidConfirm(a, amount) {
     <div class="bc-item"><span class="bc-photo">${photoHTML(a, 28)}</span>
       <span><b data-no-tr>${esc(a.title)}</b><small>ผู้ขาย <span data-no-tr>${esc(nameOf(a.seller))}</span></small></span></div>
     <div class="bc-amount"><small>ยอดที่คุณจะบิด</small><b>${baht(amount)}</b></div>
-    <label class="bc-check"><input type="checkbox" id="bc-ok">
-      <span><b>ถ้าชนะ ต้องซื้อจริง</b><small>ฉันจะติดต่อผู้ขายและจ่ายเงินตามยอดที่บิดนี้</small></span></label>
+    ${agreed ? '<p class="bc-agreed">ถ้าชนะ ต้องซื้อจริงตามยอดนี้</p>' : `<label class="bc-check"><input type="checkbox" id="bc-ok">
+      <span><b>ถ้าชนะ ต้องซื้อจริง</b><small>ฉันจะติดต่อผู้ขายและจ่ายเงินตามยอดที่บิดนี้</small></span></label>`}
     <div class="modal-actions">
       <button type="button" class="btn ghost" id="bc-cancel">กลับไปแก้</button>
-      <button type="button" class="btn primary" id="bc-go" disabled>ยืนยันบิด</button>
+      <button type="button" class="btn primary" id="bc-go"${agreed ? '' : ' disabled'}>ยืนยันบิด</button>
     </div>
   </div></div>`;
   const ov = $('#au-ov'), ok = $('#bc-ok'), go = $('#bc-go');
@@ -408,11 +414,12 @@ function openBidConfirm(a, amount) {
   $('#au-x').addEventListener('click', dismiss);
   $('#bc-cancel').addEventListener('click', dismiss);
   ov.addEventListener('click', e => { if (e.target === ov) dismiss(); });
-  ok.addEventListener('change', () => { go.disabled = sending || !ok.checked; });
-  ok.focus();
+  if (ok) ok.addEventListener('change', () => { go.disabled = sending || !ok.checked; });
+  (ok || $('#bc-cancel')).focus();
   go.addEventListener('click', async () => {
-    if (sending || !ok.checked) return;
+    if (sending || (ok && !ok.checked)) return;
     sending = true;
+    saveAgreed(a);
     go.disabled = true;
     go.textContent = 'กำลังบิด...';
     let error;
