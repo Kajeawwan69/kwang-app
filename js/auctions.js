@@ -284,7 +284,7 @@ function renderDetail(a, bids) {
       : '<div class="au-note">ปิดประมูลแล้ว ไม่มีคนบิด</div>';
     if (a.bid_count && mineSeller) action += contactHTML('ติดต่อผู้ชนะเพื่อนัดส่งและชำระเงิน', a.leader);
     if (a.bid_count && mineLeader) action += contactHTML('ยินดีด้วย! ติดต่อผู้ขายเพื่อชำระเงินและนัดส่ง', a.seller);
-    if (a.bid_count && mineLeader) action += `<a class="btn ghost" href="#credit" style="justify-content:center">หลังได้ของแล้ว รีวิวผู้ขาย ${esc(a.seller_code)}</a>`;
+    if (a.bid_count && mineLeader) action += `<a class="btn ghost" id="au-review" href="#profile/${esc(a.seller_id)}" style="justify-content:center">หลังได้ของแล้ว รีวิวผู้ขาย ${esc(a.seller_code)}</a>`;
   } else if (mineSeller) {
     action = `<div class="au-note">นี่คือรายการของคุณ${a.bid_count ? '' : ' · ยังไม่มีคนบิด'}</div>
       <button type="button" class="btn primary au-share-btn" style="justify-content:center"><i class="ph-fill ph-share-network"></i>แชร์ลิงก์ประมูลนี้</button>
@@ -338,6 +338,7 @@ function renderDetail(a, bids) {
 
   bindGallery(root, a);
   $('#au-back').addEventListener('click', () => window.go('auction'));
+  const rv = $('#au-review'); if (rv) rv.addEventListener('click', () => { prof.tab = 'reviews'; }); /* เปิดโปรไฟล์ที่แท็บรีวิวเลย */
   root.querySelectorAll('.au-share-btn').forEach(b => b.addEventListener('click', () => shareAuction(a)));
   const edit = $('#au-edit');
   if (edit) edit.addEventListener('click', () => openEdit(a));
@@ -737,15 +738,22 @@ async function showProfile(id) {
       .order('ends_at', { ascending: false }).limit(500);
     spent = data || [];
   }
-  let reviews = [];
-  if (p.twb_code) {
-    const { data } = await sb.from('seller_reviews')
-      .select('rating, comment, created_at, rater:profiles(id, display_name, username, avatar_url)')
-      .eq('seller_code', p.twb_code).order('created_at', { ascending: false }).limit(30);
+  let reviews = [], myReview = null;
+  const loadReviews = async () => {
+    if (!p.twb_code) return;
+    const [{ data }, { data: own }] = await Promise.all([
+      sb.from('seller_reviews')
+        .select('rating, comment, created_at, rater:profiles(id, display_name, username, avatar_url)')
+        .eq('seller_code', p.twb_code).order('created_at', { ascending: false }).limit(30),
+      mine && !isMe ? sb.from('seller_reviews').select('id, rating, comment')
+        .eq('seller_code', p.twb_code).eq('rater_id', mine.id).maybeSingle() : Promise.resolve({ data: null }),
+    ]);
     reviews = data || [];
-  }
+    myReview = own || null;
+  };
+  await loadReviews();
   const fb = safeUrl(p.facebook_url);
-  const avg = rating ? Number(rating.avg_rating).toFixed(1) : '-';
+  const scoreHTML = r => `<small>คะแนนผู้ขาย</small><b>${r ? Number(r.avg_rating).toFixed(1) : '-'}${r ? ' <span>★</span>' : ''}</b><small>${r ? `จาก ${r.review_count} รีวิว` : 'ยังไม่มีรีวิว'}</small>`;
   const stars = n => '★★★★★'.slice(0, Math.round(n)) + '☆☆☆☆☆'.slice(0, 5 - Math.round(n));
   const tabs = [['selling', 'ประมูลที่ลง'], ['listings', 'โพสต์ขาย']];
   if (isMe) tabs.push(['bidding', 'ที่ฉันบิด']);
@@ -764,6 +772,22 @@ async function showProfile(id) {
     return `<a class="pf-row" href="#auction/${a.id}"><span class="pf-row-ph">${photoHTML(a, 26)}</span>
       <span class="pf-row-mid"><b>${esc(a.title)}</b><small>${a.bid_count} บิด${lead}</small></span>
       <span class="pf-row-end"><b>${baht(a.current_price)}</b>${status}</span></a>`;
+  };
+  /* ฟอร์มให้ดาวผู้ขาย กติกาเดียวกับหน้ารหัสซื้อขาย (RLS ของ seller_reviews):
+     สมาชิกที่ล็อกอินรีวิวได้คนละ 1 ครั้งต่อรหัส แก้ทีหลังได้ และรีวิวรหัสของตัวเองไม่ได้ */
+  const starBtns = n => [1, 2, 3, 4, 5].map(i =>
+    `<button type="button" class="pf-star${i <= n ? ' on' : ''}" data-n="${i}" aria-label="${i} ดาว" aria-pressed="${i === n}"><i class="ph-fill ph-star"></i></button>`).join('');
+  const reviewFormHTML = () => {
+    if (isMe || !p.twb_code || (mine && mine.twb_code === p.twb_code)) return '';
+    if (!mine) return `<div class="login-prompt" style="margin-bottom:0">เข้าสู่ระบบสมาชิกก่อน เพื่อให้คะแนน/คอมเมนต์ผู้ขายรายนี้
+      <br><button type="button" class="btn primary" id="pf-rv-login">เข้าสู่ระบบ</button></div>`;
+    return `<form class="stats-form" id="pf-rv-form" data-rating="${myReview ? myReview.rating : 0}" style="margin-bottom:0">
+      <label for="pf-rv-comment">${myReview ? 'แก้ไขคะแนนของคุณ' : 'ให้คะแนนผู้ขายรายนี้'}</label>
+      <div class="pf-stars">${starBtns(myReview ? myReview.rating : 0)}</div>
+      <textarea id="pf-rv-comment" rows="2" maxlength="1000" placeholder="เล่าประสบการณ์ซื้อขาย (ไม่บังคับ)">${esc(myReview ? myReview.comment : '')}</textarea>
+      <div class="submit-row"><button type="submit" class="btn primary" style="flex:1;justify-content:center">${myReview ? 'บันทึกการแก้ไข' : 'ส่งรีวิว'}</button></div>
+      ${myReview ? '<button type="button" class="mb-link sc-review-del" id="pf-rv-del">ลบรีวิวของฉัน</button>' : ''}
+    </form>`;
   };
   /* สร้างเนื้อหาแท็บจากข้อมูลที่โหลดไว้แล้ว: สลับแท็บไม่ต้องโหลดหน้าใหม่ */
   const bodyFor = tab => {
@@ -786,13 +810,13 @@ async function showProfile(id) {
           <span class="pf-row-end"><b>${baht(a.current_price)}</b></span></a>`).join('')
         : '<p class="pf-none">ปีนี้ยังไม่ได้ชนะประมูลรายการไหน</p>');
     }
-    if (tab === 'reviews') tabBody = !p.twb_code ? '<p class="pf-none">ยังไม่ได้ผูกรหัส TWB จึงยังไม่มีรีวิวผู้ขาย</p>'
+    if (tab === 'reviews') tabBody = reviewFormHTML() + (!p.twb_code ? '<p class="pf-none">ยังไม่ได้ผูกรหัส TWB จึงยังไม่มีรีวิวผู้ขาย</p>'
       : reviews.length ? reviews.map(r => `
         <div class="sc-review"><div class="sc-review-head"><span class="sc-review-avatar">${avatarHTML(r.rater)}</span>
           <div class="sc-review-who"><b>${profLink(r.rater)}</b><span style="color:#9a6f00">${stars(r.rating)}</span></div>
           <span class="sc-review-date">${fmtDate(r.created_at)}</span></div>
           ${r.comment ? `<p class="sc-review-comment">${esc(r.comment)}</p>` : ''}</div>`).join('')
-      : '<p class="pf-none">ยังไม่มีรีวิว</p>';
+      : '<p class="pf-none">ยังไม่มีรีวิว</p>');
     return tabBody;
   };
 
@@ -852,7 +876,7 @@ async function showProfile(id) {
     ${isMe ? '' : '<div id="pf-mod"></div>'}
     ${isMe && ['admin', 'moderator'].includes(mine.role) ? '<section class="pf-usage" id="pf-usage"></section>' : ''}
     <div class="pf-stats">
-      <div class="dark"><small>คะแนนผู้ขาย</small><b>${avg}${rating ? ' <span>★</span>' : ''}</b><small>${rating ? `จาก ${rating.review_count} รีวิว` : 'ยังไม่มีรีวิว'}</small></div>
+      <div class="dark" id="pf-score">${scoreHTML(rating)}</div>
       <div><small>ลงประมูล</small><b>${(selling || []).length}</b><small>เปิดอยู่ ${(selling || []).filter(a => !isEnded(a)).length}</small></div>
       <div><small>ขายสำเร็จ</small><b>${sold}</b><small>ครั้ง</small></div>
       <div><small>ชนะประมูล</small><b>${(won || []).length}</b><small>ครั้ง</small></div>
@@ -871,6 +895,50 @@ async function showProfile(id) {
     });
     root.querySelector('.pf-list').innerHTML = bodyFor(prof.tab);
   }));
+  /* รีวิว: แท็บถูกวาดใหม่ได้ตลอด จึงดัก event ที่ตัวกล่องรายการ */
+  const listEl = root.querySelector('.pf-list');
+  const refreshReviews = async () => {
+    const [, { data: r }] = await Promise.all([loadReviews(),
+      sb.from('seller_rating_summary').select('*').eq('seller_code', p.twb_code).maybeSingle()]);
+    if (!listEl.isConnected) return;
+    $('#pf-score').innerHTML = scoreHTML(r);
+    if (prof.tab === 'reviews') listEl.innerHTML = bodyFor('reviews');
+  };
+  listEl.addEventListener('click', async e => {
+    const star = e.target.closest('.pf-star');
+    if (star) {
+      const n = Number(star.dataset.n);
+      star.closest('form').dataset.rating = n;
+      listEl.querySelectorAll('.pf-star').forEach(b => {
+        b.classList.toggle('on', Number(b.dataset.n) <= n);
+        b.setAttribute('aria-pressed', String(Number(b.dataset.n) === n));
+      });
+      return;
+    }
+    if (e.target.closest('#pf-rv-login')) { window.openAuthModal('login'); return; }
+    if (e.target.closest('#pf-rv-del')) {
+      const ok = await window.ldConfirm({ title: 'ลบรีวิวของฉัน?', message: 'ลบแล้วไม่สามารถกู้คืนได้', danger: true, confirmLabel: 'ลบรีวิว' });
+      if (!ok || !myReview) return;
+      const { error: err } = await sb.from('seller_reviews').delete().eq('id', myReview.id);
+      if (err) { toast('ลบไม่สำเร็จ: ' + err.message); return; }
+      toast('ลบรีวิวแล้ว');
+      refreshReviews();
+    }
+  });
+  listEl.addEventListener('submit', async e => {
+    if (e.target.id !== 'pf-rv-form') return;
+    e.preventDefault();
+    const n = Number(e.target.dataset.rating);
+    if (!n) { toast('เลือกจำนวนดาวก่อนครับ'); return; }
+    const btn = e.target.querySelector('[type=submit]'); btn.disabled = true;
+    const { error: err } = await sb.from('seller_reviews').upsert({
+      seller_code: p.twb_code, seller_name: nameOf(p), rater_id: mine.id,
+      rating: n, comment: $('#pf-rv-comment').value.trim(), updated_at: new Date().toISOString(),
+    }, { onConflict: 'seller_code,rater_id' });
+    if (err) { toast('บันทึกไม่สำเร็จ: ' + err.message); btn.disabled = false; return; }
+    toast(myReview ? 'แก้ไขรีวิวแล้ว' : 'ขอบคุณสำหรับรีวิว!');
+    refreshReviews();
+  });
   const back = $('#pf-back');
   if (back) back.addEventListener('click', () => {
     if (history.length > 1) history.back(); else window.go('auction');
