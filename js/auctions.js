@@ -372,15 +372,60 @@ function renderDetail(a, bids) {
       const amount = parseInt($('#au-amount').value, 10);
       if (!amount || amount < minBid(a)) { errEl.textContent = `ต้องบิดอย่างน้อย ${baht(minBid(a))}`; return; }
       if (amount > maxBid(a)) { errEl.textContent = `บิดได้ครั้งละไม่เกิน +${baht(raiseOf(a))} (สูงสุด ${baht(maxBid(a))})`; return; }
-      if (!window.confirm(`ยืนยันบิด ${baht(amount)} สำหรับ "${a.title}"?\nถ้าชนะ ต้องซื้อตามราคานี้`)) return;
-      const btn = $('#au-bid-btn');
-      btn.disabled = true;
-      const { error } = await sb.rpc('place_bid', { p_auction_id: a.id, p_amount: amount });
-      if (error) { errEl.textContent = error.message; btn.disabled = false; refreshDetail(a.id); return; }
-      toast(`บิด ${baht(amount)} แล้ว`);
-      refreshDetail(a.id);
+      openBidConfirm(a, amount);
     });
   }
+}
+
+/* หน้ายืนยันก่อนบิด: ต้องติ๊กรับว่าจะซื้อจริงก่อน ปุ่มยืนยันถึงกดได้ */
+function openBidConfirm(a, amount) {
+  if (document.activeElement) document.activeElement.blur();
+  $('#modal-slot').innerHTML = `
+  <div class="modal-overlay" id="au-ov"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="bc-title">
+    <button type="button" class="close" id="au-x" aria-label="ปิด">&times;</button>
+    <h3 id="bc-title">ยืนยันการบิด</h3>
+    <div class="bc-item"><span class="bc-photo">${photoHTML(a, 28)}</span>
+      <span><b data-no-tr>${esc(a.title)}</b><small>ผู้ขาย <span data-no-tr>${esc(nameOf(a.seller))}</span></small></span></div>
+    <div class="bc-amount"><small>ยอดที่คุณจะบิด</small><b>${baht(amount)}</b></div>
+    <label class="bc-check"><input type="checkbox" id="bc-ok">
+      <span><b>ถ้าชนะ ต้องซื้อจริง</b><small>ฉันจะติดต่อผู้ขายและจ่ายเงินตามยอดที่บิดนี้</small></span></label>
+    <div class="modal-actions">
+      <button type="button" class="btn ghost" id="bc-cancel">กลับไปแก้</button>
+      <button type="button" class="btn primary" id="bc-go" disabled>ยืนยันบิด</button>
+    </div>
+  </div></div>`;
+  const ov = $('#au-ov'), ok = $('#bc-ok'), go = $('#bc-go');
+  let sending = false;
+  const close = () => {
+    document.removeEventListener('keydown', onKey);
+    window.removeEventListener('hashchange', close);
+    ov.remove();
+  };
+  const dismiss = () => { if (!sending) close(); };
+  const onKey = e => { if (e.key === 'Escape') dismiss(); };
+  document.addEventListener('keydown', onKey);
+  window.addEventListener('hashchange', close);
+  $('#au-x').addEventListener('click', dismiss);
+  $('#bc-cancel').addEventListener('click', dismiss);
+  ov.addEventListener('click', e => { if (e.target === ov) dismiss(); });
+  ok.addEventListener('change', () => { go.disabled = sending || !ok.checked; });
+  ok.focus();
+  go.addEventListener('click', async () => {
+    if (sending || !ok.checked) return;
+    sending = true;
+    go.disabled = true;
+    go.textContent = 'กำลังบิด...';
+    let error;
+    try { ({ error } = await sb.rpc('place_bid', { p_auction_id: a.id, p_amount: amount })); }
+    catch (err) { error = err; }
+    close();
+    toast(error ? error.message : `บิด ${baht(amount)} แล้ว`);
+    if (location.hash !== '#auction/' + a.id) return;
+    await refreshDetail(a.id);
+    /* ใส่ข้อความหลังโหลดราคาใหม่ ไม่งั้นจะถูกล้างไปพร้อมฟอร์มเดิม */
+    const errEl = error && $('#au-bid-err');
+    if (errEl) errEl.textContent = error.message;
+  });
 }
 
 async function refreshDetail(id) {
