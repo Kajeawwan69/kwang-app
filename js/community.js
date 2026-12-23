@@ -564,7 +564,7 @@ function renderAdminBody(members) {
   body.querySelectorAll('.twb-reject').forEach(btn => btn.addEventListener('click', () =>
     setCode(btn, btn.dataset.id, null, 'ปฏิเสธคำขอแล้ว')));
   body.querySelectorAll('.twb-unlink').forEach(btn => btn.addEventListener('click', () => {
-    if (!window.confirm(`ยกเลิกการผูกรหัส ${btn.dataset.code}? คนนี้จะลงประมูลใหม่ไม่ได้จนกว่าจะผูกอีกครั้ง`)) return;
+    if (!window.confirm(`ยกเลิกการผูกรหัส ${btn.dataset.code}? คนนี้จะโพสต์ขายและลงประมูลใหม่ไม่ได้ และโพสต์ขายเดิมจะถูกซ่อน จนกว่าจะผูกอีกครั้ง`)) return;
     setCode(btn, btn.dataset.id, null, 'ยกเลิกการผูกรหัสแล้ว');
   }));
   body.querySelectorAll('.role-select').forEach(sel => {
@@ -640,7 +640,7 @@ function renderModal() {
   });
 }
 
-const TABS = ['auction', 'forum', 'profile', 'credit', 'feedback', 'suspects'];
+const TABS = ['auction', 'market', 'forum', 'profile', 'credit', 'feedback', 'suspects'];
 
 function switchTab(tab, arg = null) {
   if (!TABS.includes(tab)) tab = 'auction';

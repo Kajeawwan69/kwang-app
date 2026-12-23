@@ -928,6 +928,64 @@ button.mb-tile:hover,.mb-qa-tile:hover,.sc-card:hover,.mb-card:hover{box-shadow:
 .pf-row-end{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .pf-row-end>b{color:var(--leaf);font-variant-numeric:tabular-nums}
 .pf-none{margin:0;padding:24px;text-align:center;color:var(--text-3);background:var(--surface);border-radius:18px;border:1px dashed var(--border)}
+.mk-lead{margin:2px 0 0;font-size:14px;color:var(--text-3)}
+.mk-kinds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.mk-kind{display:flex;align-items:center;justify-content:center;gap:10px;min-height:76px;padding:8px;border-radius:18px;border:1.5px solid var(--card-border);background:var(--surface);color:var(--text);font:inherit;font-size:15px;font-weight:500;cursor:pointer;transition:border-color 140ms ease,background 140ms ease}
+.mk-kind:hover{border-color:var(--gold)}
+.mk-kind[aria-pressed=true]{border-color:var(--leaf-deep);background:var(--leaf-deep);color:#fff}
+.mk-kind img{width:52px;height:52px;object-fit:contain;flex:none}
+.mk-kind i{width:44px;height:52px;display:flex;align-items:center;justify-content:center;font-size:32px;color:#9a6f00}
+.mk-kind[aria-pressed=true] i{color:var(--gold-light)}
+.mk-filters{display:grid;grid-template-columns:minmax(0,1fr) 190px 190px;gap:10px;align-items:end}
+.mk-filters label span{display:block;margin-bottom:3px;font-size:13px;color:var(--text-3)}
+.mk-filters input,.mk-filters select,.mk-bar select{width:100%;min-height:46px;box-sizing:border-box;padding:9px 12px;border-radius:13px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;font-size:16px}
+.mk-q{position:relative}
+.mk-q i{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:18px;color:var(--text-3);pointer-events:none}
+.mk-q input{padding-left:42px}
+.mk-range{grid-column:1/-1;display:flex;align-items:center;gap:10px;justify-self:end;width:100%;max-width:390px}
+.mk-range[hidden]{display:none}
+.mk-range span{flex:none;font-size:14px;color:var(--text-3)}
+.mk-bar{display:flex;align-items:center;gap:12px;margin:14px 0 12px;font-size:14px;color:var(--text-2)}
+.mk-bar select{width:auto;margin-left:auto;min-height:44px;font-size:14px}
+.mk-bar .mb-link{min-height:44px}
+.mk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
+.mk-card{display:flex;flex-direction:column;min-width:0;border-radius:18px;overflow:hidden;background:var(--surface);border:1px solid var(--card-border);box-shadow:var(--card-shadow);color:var(--text);transition:transform 160ms ease,box-shadow 160ms ease}
+.mk-card:hover{transform:translateY(-3px);box-shadow:var(--card-shadow-hover);color:var(--text)}
+.mk-card-photo{position:relative;aspect-ratio:1/1;overflow:hidden;background:linear-gradient(160deg,var(--forest-light),var(--forest-deep))}
+.mk-card-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.mk-card-body{display:flex;flex-direction:column;gap:3px;flex:1;padding:12px 14px 13px;min-width:0}
+.mk-card-price{font-size:20px;font-weight:600;line-height:1.25;color:var(--leaf);font-variant-numeric:tabular-nums}
+.mk-card-title{font-size:15px;font-weight:500;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.mk-card small{font-size:12.5px;color:var(--text-3)}
+.mk-card-seller{display:flex;align-items:center;gap:4px;margin-top:auto;padding-top:5px}
+.mk-card-seller i{flex:none;color:#b98a1c}
+.mk-card-seller span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk-more{text-align:center;margin-top:18px}
+.mk-law{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:22px 0;padding:8px 14px;border-radius:13px;border:1px solid #e3b4ae;background:#fdf1ef;color:#7a2318;font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
+.mk-law i{font-size:19px;color:#c0392b;flex:none}
+@media(max-width:640px){
+  .mk-kinds{gap:7px}
+  .mk-kind{flex-direction:column;gap:2px;padding:8px 2px;border-radius:16px;font-size:13px}
+  .mk-kind img,.mk-kind i{width:46px;height:46px}
+  .mk-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mk-q{grid-column:1/-1}
+  .mk-range{max-width:none}
+  .mk-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .mk-card-body{padding:10px 11px 12px}
+}
+.mk-st{position:absolute;top:8px;left:8px}
+.mk-reserved{background:#ffecc4;color:#6d4f00}
+.mk-sold{background:#0d1811;color:#fff}
+.mk-price{font-size:32px;font-weight:600;line-height:1.2;color:var(--leaf);font-variant-numeric:tabular-nums}
+.mk-status{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--surface-2)}
+.mk-status button{flex:1;min-height:44px;padding:8px 6px;border:none;border-radius:11px;background:transparent;color:var(--text-2);font:inherit;font-size:14px;cursor:pointer}
+.mk-status button[aria-pressed=true]{background:var(--leaf-deep);color:#fff;font-weight:500}
+.mk-own{display:flex;gap:8px;flex-wrap:wrap}
+.mk-own .btn{flex:1 1 140px;justify-content:center}
+.mk-del{color:#b3261e!important}
+.mk-safe{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:var(--surface-2);color:var(--text-2);font-size:13.5px;line-height:1.5}
+.mk-safe i{font-size:20px;flex:none;color:#9a6f00}
+.mk-safe a{color:var(--leaf-deep);font-weight:500;text-decoration:underline}
 /* เดสก์ท็อป: แท็บโปรไฟล์ไปอยู่ล่างซ้ายของแถบข้าง */
 @media(min-width:900px){
   .world-side{display:flex;flex-direction:column}
@@ -1223,6 +1281,7 @@ body.sp-locked{overflow:hidden}
     <div class="world-title"><i class="ph-fill ph-seal-check"></i>LIANGDUANG</div>
     <div class="tabs" id="tabs">
       <button type="button" class="tab active" data-tab="auction"><i class="ph-fill ph-gavel"></i>ประมูล</button>
+      <button type="button" class="tab" data-tab="market"><i class="ph ph-storefront"></i>ตลาด</button>
       <button type="button" class="tab" data-tab="forum"><i class="ph ph-chats-circle"></i>กระทู้</button>
       <button type="button" class="tab" data-tab="credit"><i class="ph ph-shield-check"></i>รหัสซื้อขาย</button>
       <button type="button" class="tab" data-tab="feedback"><i class="ph ph-chat-centered-text"></i>แจ้งข้อเสนอแนะ</button>
@@ -1235,6 +1294,8 @@ body.sp-locked{overflow:hidden}
     <main id="pane-auction">
       <div id="auction-root"></div>
     </main>
+
+    <main id="pane-market" style="display:none"><div id="market-root"></div></main>
 
     <main id="pane-forum" style="display:none"><div id="forum-root" class="fr-wrap"></div></main>
 
@@ -1257,6 +1318,7 @@ body.sp-locked{overflow:hidden}
 <script src="js/scam-reports.js"></script>
 <script src="js/seller-credit.js"></script>
 <script src="js/auctions.js"></script>
+<script src="js/market.js"></script>
 <script src="js/admin-usage.js"></script>
 <script src="js/changelog.js"></script>
 <script src="js/feedback.js"></script>

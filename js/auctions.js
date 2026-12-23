@@ -479,12 +479,12 @@ async function showDetail(id) {
 
 function closeModal() { $('#modal-slot').innerHTML = ''; }
 
-function needTwbModal() {
+function needTwbModal(title = 'ต้องมีรหัส TWB ก่อนลงประมูล') {
   const p = me();
   $('#modal-slot').innerHTML = `
   <div class="modal-overlay" id="au-ov"><div class="modal">
     <button type="button" class="close" id="au-x">&times;</button>
-    <h3>ต้องมีรหัส TWB ก่อนลงประมูล</h3>
+    <h3>${esc(title)}</h3>
     <p class="sub">${p && p.twb_requested
       ? `ส่งคำขอผูกรหัส ${esc(p.twb_requested)} แล้ว รอแอดมินอนุมัติครับ`
       : 'ถ้ามีรหัส TWB อยู่แล้ว ไปที่โปรไฟล์แล้วกรอกรหัสเพื่อขอผูกกับบัญชีนี้ ถ้ายังไม่มี สมัครรหัสได้ที่แท็บรหัสซื้อขาย'}</p>
@@ -499,11 +499,68 @@ function needTwbModal() {
   $('#au-to-profile').addEventListener('click', closeModal);
 }
 
+/* ช่องเลือกรูปในฟอร์มลงประมูล/โพสต์ขาย (ใช้ #au-file กับ #au-photos ในฟอร์ม) คืนรายการรูปที่เลือกไว้ */
+function photoPicker(btn) {
+  const files = [];
+  const drawPhotos = () => {
+    const box = $('#au-photos');
+    box.innerHTML = files.map((f, i) => `
+      <div class="au-photo"><img src="${f.url}" alt="รูปที่ ${i + 1}">${i === 0 ? '<span class="au-photo-cover">ปก</span>' : ''}
+        <button type="button" class="au-photo-x" data-i="${i}" aria-label="ลบรูปที่ ${i + 1}">&times;</button></div>`).join('')
+      + (files.length < MAX_PHOTOS ? `<label class="au-photo au-photo-add" for="au-file"><i class="ph ph-camera"></i><span>${files.length ? 'เพิ่มรูป' : 'เพิ่มรูป (สูงสุด 5)'}</span></label>` : '');
+    box.querySelectorAll('.au-photo-x').forEach(b => b.addEventListener('click', () => {
+      URL.revokeObjectURL(files[+b.dataset.i].url);
+      files.splice(+b.dataset.i, 1); drawPhotos();
+    }));
+  };
+  drawPhotos();
+  $('#au-file').addEventListener('change', async () => {
+    const picked = [...$('#au-file').files].filter(f => f.type.startsWith('image/') || /\.hei[cf]$/i.test(f.name));
+    $('#au-file').value = '';
+    const room = MAX_PHOTOS - files.length;
+    if (picked.length > room) toast(`ลงได้สูงสุด ${MAX_PHOTOS} รูป เลือกไว้ ${room} รูปแรก`);
+    btn.disabled = true;
+    try {
+      /* รูป .heic จากมือถือ แปลงเป็น jpeg ก่อน ให้รูปตัวอย่างขึ้นและอัปโหลดได้ */
+      for (const f of picked.slice(0, room)) {
+        let file = f;
+        try { file = await window.ldPrepareImage(f); }
+        catch (err) { toast(err.message || 'แปลงรูปไม่สำเร็จ'); continue; }
+        files.push({ file, url: URL.createObjectURL(file) });
+        drawPhotos();
+      }
+    } finally { btn.disabled = false; }
+    drawPhotos();
+  });
+  return files;
+}
+
+/* ประหยัดโควตา Supabase: รูปเต็มย่อเหลือด้านยาว 1080px (webp)
+   หน้ารวมใช้รูปปกขนาดเล็ก 520px แยกต่างหาก รูปเต็มโหลดเฉพาะตอนเปิดดูรายละเอียด */
+async function uploadPhotos(files, r2Only = false) {
+  const stamp = Date.now();
+  const up = async (blob, name) => {
+    /* ส่งไป Cloudflare R2 ก่อน (โหลดรูปฟรีไม่จำกัด) ถ้า R2 ยังไม่พร้อมหรือมีปัญหา ใช้ Supabase Storage แทน */
+    const r2 = await window.uploadR2(blob, name).catch(() => null);
+    if (r2) return r2;
+    if (r2Only) throw new Error('อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง');
+    const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
+    const path = `${me().id}/${stamp}-${name}.${ext}`;
+    const { error: upErr } = await sb.storage.from('auction-images').upload(path, blob, { contentType: blob.type || 'image/jpeg', cacheControl: '31536000' });
+    if (upErr) throw new Error('อัปโหลดรูปไม่สำเร็จ: ' + upErr.message);
+    return sb.storage.from('auction-images').getPublicUrl(path).data.publicUrl;
+  };
+  const [thumb, ...full] = await Promise.all([
+    window.resizeImage(files[0].file, 520, 0.7, 'image/webp').then(b => up(b, 'cover')),
+    ...files.map((f, i) => window.resizeImage(f.file, 1080, 0.76, 'image/webp').then(b => up(b, i + 1))),
+  ]);
+  return { imageUrl: thumb, imageUrls: full };
+}
+
 function openCreate() {
   const p = me();
   if (!p) { window.openAuthModal('login'); return; }
   if (!p.twb_code) { needTwbModal(); return; }
-  let files = [];
   $('#modal-slot').innerHTML = `
   <div class="modal-overlay" id="au-ov"><div class="modal" style="max-width:480px">
     <button type="button" class="close" id="au-x">&times;</button>
@@ -538,18 +595,7 @@ function openCreate() {
   </div></div>`;
   $('#au-x').addEventListener('click', closeModal);
   $('#au-ov').addEventListener('click', e => { if (e.target.id === 'au-ov') closeModal(); });
-  const drawPhotos = () => {
-    const box = $('#au-photos');
-    box.innerHTML = files.map((f, i) => `
-      <div class="au-photo"><img src="${f.url}" alt="รูปที่ ${i + 1}">${i === 0 ? '<span class="au-photo-cover">ปก</span>' : ''}
-        <button type="button" class="au-photo-x" data-i="${i}" aria-label="ลบรูปที่ ${i + 1}">&times;</button></div>`).join('')
-      + (files.length < MAX_PHOTOS ? `<label class="au-photo au-photo-add" for="au-file"><i class="ph ph-camera"></i><span>${files.length ? 'เพิ่มรูป' : 'เพิ่มรูป (สูงสุด 5)'}</span></label>` : '');
-    box.querySelectorAll('.au-photo-x').forEach(b => b.addEventListener('click', () => {
-      URL.revokeObjectURL(files[+b.dataset.i].url);
-      files.splice(+b.dataset.i, 1); drawPhotos();
-    }));
-  };
-  drawPhotos();
+  const files = photoPicker($('#au-submit'));
   /* เวลาปิดแบบกำหนดเอง: datetime-local ใช้เวลาท้องถิ่นของเครื่อง */
   const localVal = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   $('#au-dur').addEventListener('change', () => {
@@ -563,25 +609,6 @@ function openCreate() {
       inp.max = localVal(new Date(now + 7 * 86400e3));
       if (!inp.value) { const d = new Date(now + 86400e3); d.setMinutes(0, 0, 0); inp.value = localVal(d); }
     }
-  });
-  $('#au-file').addEventListener('change', async () => {
-    const picked = [...$('#au-file').files].filter(f => f.type.startsWith('image/') || /\.hei[cf]$/i.test(f.name));
-    $('#au-file').value = '';
-    const room = MAX_PHOTOS - files.length;
-    if (picked.length > room) toast(`ลงได้สูงสุด ${MAX_PHOTOS} รูป เลือกไว้ ${room} รูปแรก`);
-    const btn = $('#au-submit');
-    btn.disabled = true;
-    try {
-      /* รูป .heic จากมือถือ แปลงเป็น jpeg ก่อน ให้รูปตัวอย่างขึ้นและอัปโหลดได้ */
-      for (const f of picked.slice(0, room)) {
-        let file = f;
-        try { file = await window.ldPrepareImage(f); }
-        catch (err) { toast(err.message || 'แปลงรูปไม่สำเร็จ'); continue; }
-        files.push({ file, url: URL.createObjectURL(file) });
-        drawPhotos();
-      }
-    } finally { btn.disabled = false; }
-    drawPhotos();
   });
   $('#au-form').addEventListener('submit', async e => {
     e.preventDefault();
@@ -601,27 +628,10 @@ function openCreate() {
     }
     btn.disabled = true;
     try {
-      /* ประหยัดโควตา Supabase: รูปเต็มย่อเหลือด้านยาว 1080px (webp)
-         หน้ารวมใช้รูปปกขนาดเล็ก 520px แยกต่างหาก รูปเต็มโหลดเฉพาะตอนเปิดดูรายละเอียด */
       let imageUrl = null, imageUrls = [];
       if (files.length) {
         btn.textContent = 'กำลังอัปโหลดรูป...';
-        const stamp = Date.now();
-        const up = async (blob, name) => {
-          /* ส่งไป Cloudflare R2 ก่อน (โหลดรูปฟรีไม่จำกัด) ถ้า R2 ยังไม่พร้อมหรือมีปัญหา ใช้ Supabase Storage แทน */
-          const r2 = await window.uploadR2(blob, name).catch(() => null);
-          if (r2) return r2;
-          const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
-          const path = `${p.id}/${stamp}-${name}.${ext}`;
-          const { error: upErr } = await sb.storage.from('auction-images').upload(path, blob, { contentType: blob.type || 'image/jpeg', cacheControl: '31536000' });
-          if (upErr) throw new Error('อัปโหลดรูปไม่สำเร็จ: ' + upErr.message);
-          return sb.storage.from('auction-images').getPublicUrl(path).data.publicUrl;
-        };
-        const [thumb, ...full] = await Promise.all([
-          window.resizeImage(files[0].file, 520, 0.7, 'image/webp').then(b => up(b, 'cover')),
-          ...files.map((f, i) => window.resizeImage(f.file, 1080, 0.76, 'image/webp').then(b => up(b, i + 1))),
-        ]);
-        imageUrl = thumb; imageUrls = full;
+        ({ imageUrl, imageUrls } = await uploadPhotos(files));
       }
       const { data: id, error } = await sb.rpc('create_auction', {
         p_title: $('#au-title').value.trim(),
@@ -702,11 +712,12 @@ async function showProfile(id) {
   const { data: p, error } = await sb.from('profiles').select('*').eq('id', targetId).maybeSingle();
   if (error || !p) { root.innerHTML = '<div class="empty">ไม่พบโปรไฟล์นี้</div>'; return; }
 
-  const [{ data: selling }, { data: myBids }, { data: rating }, { data: won }] = await Promise.all([
+  const [{ data: selling }, { data: myBids }, { data: rating }, { data: won }, { data: listings }] = await Promise.all([
     sb.from('auctions').select('*').eq('seller_id', p.id).eq('cancelled', false).order('created_at', { ascending: false }).limit(100),
     isMe ? sb.from('auction_bids').select('auction_id').eq('bidder_id', p.id).limit(500) : Promise.resolve({ data: [] }),
     p.twb_code ? sb.from('seller_rating_summary').select('*').eq('seller_code', p.twb_code).maybeSingle() : Promise.resolve({ data: null }),
     sb.from('auctions').select('id, ends_at').eq('leader_id', p.id).eq('cancelled', false).lte('ends_at', new Date().toISOString()),
+    sb.from('listings').select('id, title, price, status, image_url, created_at').eq('seller_id', p.id).neq('status', 'removed').order('created_at', { ascending: false }).limit(100),
   ]);
   const sold = (selling || []).filter(a => isEnded(a) && a.bid_count > 0).length;
   let bidding = [];
@@ -736,7 +747,7 @@ async function showProfile(id) {
   const fb = safeUrl(p.facebook_url);
   const avg = rating ? Number(rating.avg_rating).toFixed(1) : '-';
   const stars = n => '★★★★★'.slice(0, Math.round(n)) + '☆☆☆☆☆'.slice(0, 5 - Math.round(n));
-  const tabs = [['selling', 'ประมูลที่ลง']];
+  const tabs = [['selling', 'ประมูลที่ลง'], ['listings', 'โพสต์ขาย']];
   if (isMe) tabs.push(['bidding', 'ที่ฉันบิด']);
   tabs.push(['reviews', 'รีวิวที่ได้รับ']);
   if (isMe) tabs.push(['spent', 'ปีนี้คุณซื้อด้วงไปแล้วกี่บาท']);
@@ -758,6 +769,10 @@ async function showProfile(id) {
   const bodyFor = tab => {
     let tabBody = '';
     if (tab === 'selling') tabBody = (selling || []).length ? selling.map(rowHTML).join('') : '<p class="pf-none">ยังไม่มีรายการประมูล</p>';
+    if (tab === 'listings') {
+      const shown = (listings || []).filter(l => isMe || l.status !== 'sold'); /* ขายแล้วเห็นเฉพาะเจ้าของ จนกว่าระบบจะลบ */
+      tabBody = shown.length ? shown.map(window.ldMarket.rowHTML).join('') : '<p class="pf-none">ยังไม่มีโพสต์ขาย</p>';
+    }
     if (tab === 'bidding') tabBody = bidding.length ? bidding.map(rowHTML).join('') : '<p class="pf-none">ยังไม่ได้บิดรายการไหน</p>';
     if (tab === 'spent') {
       const total = spent.reduce((sum, a) => sum + Number(a.current_price || 0), 0);
@@ -789,7 +804,7 @@ async function showProfile(id) {
           <h2 id="pf-link-h"><i class="ph-fill ph-seal-check"></i>บัญชีนี้ยังไม่ผูกรหัส TWB</h2>
           <p class="pf-link-sub">ผูกรหัสแล้วได้อะไรบ้าง</p>
           <ul>
-            <li><i class="ph-fill ph-gavel"></i><span><b>ลงประมูลขายด้วงได้</b><small>เฉพาะบัญชีที่ผูกรหัสแล้วเท่านั้น</small></span></li>
+            <li><i class="ph-fill ph-gavel"></i><span><b>โพสต์ขายและลงประมูลด้วงได้</b><small>เฉพาะบัญชีที่ผูกรหัสแล้วเท่านั้น</small></span></li>
             <li><i class="ph-fill ph-seal-check"></i><span><b>มีป้ายยืนยันข้างชื่อ</b><small>ผู้ซื้อเห็นในโปรไฟล์และกระทู้</small></span></li>
             <li><i class="ph-fill ph-star"></i><span><b>โชว์ดาวและรีวิวผู้ขาย</b><small>สะสมความน่าเชื่อถือไว้ในโปรไฟล์</small></span></li>
           </ul>
@@ -891,6 +906,10 @@ async function showProfile(id) {
     showProfile(id);
   });
 }
+
+/* แท็บตลาด (js/market.js) ใช้ชิ้นส่วนเดียวกับหน้าประมูล */
+window.ldAu = { CATEGORIES, MAX_PHOTOS, esc, baht, nameOf, photoHTML, galleryHTML, bindGallery,
+  avatarHTML, contactHTML, needTwbModal, photoPicker, uploadPhotos, closeModal };
 
 /* ================= เชื่อมกับแท็บ ================= */
 
