@@ -127,6 +127,8 @@ window.ldLogout = () => handleLogout();
 window.ldOpenAdmin = () => openAdminModal();
 /* แอดมินเปิดโปรไฟล์นี้มาจากแผงควบคุมหรือไม่ (auctions.js ใช้ทำปุ่มกลับไปแผงควบคุม) */
 window.ldFromAdmin = id => adminView.from === id;
+/* ลิงก์แชร์แบบสั้น เช่น /a/843923b9a3 ให้ Line / Facebook โชว์รูปและราคาของรายการ (functions/_lib/share.js) */
+window.shareUrl = (kind, id) => `${location.origin}/${kind}/${String(id).replace(/-/g, '').slice(0, 10)}`;
 window.resizeImage = (f, d, q, t) => resizeImage(f, d, q, t);
 window.ldPrepareImage = f => prepareImage(f);
 window.ldToast = msg => toast(msg);

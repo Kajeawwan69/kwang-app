@@ -340,7 +340,7 @@ function bindThread() {
     else { const r = view.replies[+b.dataset.i]; if (r && IMG_OK.test(r.image_url || '')) openLightbox([r.image_url], 0); }
   }));
   on('#fr-share', async () => {
-    const url = `${location.origin}${location.pathname}#forum/${t.id}`;
+    const url = window.shareUrl('t', t.id);
     try {
       if (navigator.share) await navigator.share({ title: t.title, url });
       else { await navigator.clipboard.writeText(url); toast('คัดลอกลิงก์แล้ว'); }
