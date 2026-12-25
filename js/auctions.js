@@ -22,11 +22,13 @@ const MAX_PHOTOS = 5;
 const SELLER_SELECT = 'seller:profiles!auctions_seller_id_fkey(id, username, display_name, avatar_url, page_name, facebook_url, line_id, twb_code)';
 const LEADER_SELECT = 'leader:profiles!auctions_leader_id_fkey(id, username, display_name, avatar_url, page_name, facebook_url, line_id)';
 
-const isEnded = a => a.cancelled || Date.now() >= new Date(a.ends_at).getTime();
+/* ปิดด่วน: มีคนบิดถึงราคาปิดด่วน = จบทันที (ดูจากราคาด้วย เผื่อนาฬิกาเครื่องผู้ใช้ช้ากว่าเซิร์ฟเวอร์) */
+const boughtNow = a => !!a.buy_now_price && a.bid_count > 0 && a.current_price >= a.buy_now_price;
+const isEnded = a => a.cancelled || boughtNow(a) || Date.now() >= new Date(a.ends_at).getTime();
 const nameOf = p => (p && (p.display_name || p.username)) || 'สมาชิก';
 const minBid = a => (a.bid_count === 0 ? a.start_price : a.current_price + a.min_increment);
 const raiseOf = a => Math.max(a.max_raise || 100, a.min_increment);
-const maxBid = a => (a.bid_count === 0 ? a.start_price : a.current_price) + raiseOf(a);
+const maxBid = a => Math.min((a.bid_count === 0 ? a.start_price : a.current_price) + raiseOf(a), a.buy_now_price || Infinity);
 
 function leftText(endsAt) {
   const ms = new Date(endsAt).getTime() - Date.now();
@@ -89,6 +91,7 @@ const avatarHTML = p => p && p.avatar_url
 function statusBadge(a) {
   if (a.cancelled) return '<span class="au-badge au-badge-off">ยกเลิกแล้ว</span>';
   if (!isEnded(a)) return '<span class="au-badge au-badge-live">● LIVE</span>';
+  if (boughtNow(a)) return '<span class="au-badge au-badge-done"><i class="ph-fill ph-lightning"></i>ปิดด่วนแล้ว</span>';
   return a.bid_count > 0 ? '<span class="au-badge au-badge-done">ปิดแล้ว · มีผู้ชนะ</span>' : '<span class="au-badge au-badge-off">ปิดแล้ว · ไม่มีคนบิด</span>';
 }
 
@@ -180,6 +183,7 @@ function cardHTML(a) {
         <b>${esc(a.title)}</b>
         <small>${esc(a.seller_code)} · ${esc(nameOf(a.seller))}</small>
         <div class="au-card-price"><span>${a.bid_count ? `${a.bid_count} บิด` : 'ราคาเริ่ม'}</span><b>${baht(a.current_price)}</b></div>
+        ${a.buy_now_price && !isEnded(a) ? `<span class="au-card-bn"><i class="ph-fill ph-lightning"></i><span>ปิดด่วน ${baht(a.buy_now_price)}</span></span>` : ''}
       </div>
     </a>`;
 }
@@ -219,7 +223,7 @@ function featuredHTML(a) {
     <section class="au-feat" aria-label="ประมูลเด่น">
       <a class="au-feat-photo" href="#auction/${a.id}">${photoHTML(a, 80)}</a>
       <div class="au-feat-info">
-        <div class="au-badges">${statusBadge(a)}<span class="au-badge au-badge-gold"><i class="ph-fill ph-seal-check"></i>${esc(a.seller_code)}</span></div>
+        <div class="au-badges">${statusBadge(a)}<span class="au-badge au-badge-gold"><i class="ph-fill ph-seal-check"></i>${esc(a.seller_code)}</span>${a.buy_now_price ? `<span class="au-badge au-badge-gold"><i class="ph-fill ph-lightning"></i><span>ปิดด่วน ${baht(a.buy_now_price)}</span></span>` : ''}</div>
         <h2><a href="#auction/${a.id}">${esc(a.title)}</a></h2>
         <p>${esc(a.description).slice(0, 160)}</p>
         <div class="au-stats">
@@ -269,6 +273,36 @@ function contactHTML(title, p) {
     </div>`;
 }
 
+function buyNowHTML(a) {
+  if (!a.buy_now_price) return '';
+  return `
+    <div class="au-buynow">
+      <div class="au-buynow-row"><div><small>ราคาปิดด่วน</small><b>${baht(a.buy_now_price)}</b></div>
+        <button type="button" class="btn au-gold" id="au-buynow"><i class="ph-fill ph-lightning"></i>ปิดด่วน</button></div>
+      <p>กดแล้วคุณชนะที่ราคานี้ และประมูลปิดทันที</p>
+      <div class="err" id="au-buy-err"></div>
+    </div>`;
+}
+
+/* เช็คก่อนบิด/ปิดด่วน: ล็อกอินแล้ว และโปรไฟล์มีชื่อเพจกับลิงก์ Facebook ที่ใช้ได้ */
+function readyToBid(errEl) {
+  errEl.textContent = '';
+  const prof = me();
+  if (!prof) { window.openAuthModal('login'); return false; }
+  if (!prof.page_name || !prof.facebook_url) {
+    errEl.textContent = 'กรอกชื่อเพจและลิงก์ Facebook ในโปรไฟล์ให้ครบก่อนบิด';
+    window.openProfileModal();
+    return false;
+  }
+  if (!window.isFacebookUrl(prof.facebook_url)) {
+    errEl.textContent = 'ลิงก์ Facebook ในโปรไฟล์ไม่ถูกต้อง แก้เป็นลิงก์เพจหรือโปรไฟล์ Facebook ของคุณก่อนบิด';
+    toast(errEl.textContent);
+    window.openProfileModal();
+    return false;
+  }
+  return true;
+}
+
 function renderDetail(a, bids) {
   const root = $('#auction-root');
   const p = me();
@@ -280,18 +314,21 @@ function renderDetail(a, bids) {
     action = '<div class="au-note">รายการนี้ถูกยกเลิกแล้ว</div>';
   } else if (ended) {
     action = a.bid_count
-      ? `<div class="au-win"><i class="ph-fill ph-trophy"></i><div><small>ผู้ชนะประมูล</small><b>${profLink(a.leader)}</b> ที่ ${baht(a.current_price)}</div></div>`
+      ? `<div class="au-win"><i class="ph-fill ph-trophy"></i><div><small>${boughtNow(a) ? 'ผู้ซื้อปิดด่วน' : 'ผู้ชนะประมูล'}</small><b>${profLink(a.leader)}</b> ที่ ${baht(a.current_price)}</div></div>`
       : '<div class="au-note">ปิดประมูลแล้ว ไม่มีคนบิด</div>';
     if (a.bid_count && mineSeller) action += contactHTML('ติดต่อผู้ชนะเพื่อนัดส่งและชำระเงิน', a.leader);
     if (a.bid_count && mineLeader) action += contactHTML('ยินดีด้วย! ติดต่อผู้ขายเพื่อชำระเงินและนัดส่ง', a.seller);
     if (a.bid_count && mineLeader) action += `<a class="btn ghost" id="au-review" href="#profile/${esc(a.seller_id)}" style="justify-content:center">หลังได้ของแล้ว รีวิวผู้ขาย ${esc(a.seller_code)}</a>`;
   } else if (mineSeller) {
     action = `<div class="au-note">นี่คือรายการของคุณ${a.bid_count ? '' : ' · ยังไม่มีคนบิด'}</div>
+      ${a.buy_now_price ? `<div class="au-note"><i class="ph-fill ph-lightning"></i> <span>ราคาปิดด่วน ${baht(a.buy_now_price)}</span></div>` : ''}
       <button type="button" class="btn primary au-share-btn" style="justify-content:center"><i class="ph-fill ph-share-network"></i>แชร์ลิงก์ประมูลนี้</button>
       ${a.bid_count ? '' : `<button type="button" class="btn ghost" id="au-edit" style="justify-content:center"><i class="ph ph-pencil-simple"></i>แก้ไขรายละเอียด</button>
       <button type="button" class="btn ghost" id="au-cancel" style="color:#d13a4a">ยกเลิกรายการนี้</button>`}`;
   } else if (mineLeader) {
-    action = `<div class="au-lead"><i class="ph-fill ph-crown"></i>คุณเป็นผู้นำอยู่ที่ ${baht(a.current_price)}</div>`;
+    action = `<div class="au-lead"><i class="ph-fill ph-crown"></i>คุณเป็นผู้นำอยู่ที่ ${baht(a.current_price)}</div>` + buyNowHTML(a);
+  } else if (a.buy_now_price && minBid(a) >= a.buy_now_price) {
+    action = buyNowHTML(a); /* ขั้นบิดถัดไปถึงราคาปิดด่วนแล้ว เหลือทางเดียวคือปิดด่วน */
   } else {
     action = `
       <form class="au-bid" id="au-bid-form">
@@ -300,10 +337,10 @@ function renderDetail(a, bids) {
           <input id="au-amount" type="number" inputmode="numeric" min="${minBid(a)}" max="${maxBid(a)}" step="1" value="${minBid(a)}" required>
           <button type="submit" class="btn au-gold" id="au-bid-btn">บิดเลย</button>
         </div>
-        <div class="au-quick">${[0, 1, 2].map(k => minBid(a) + k * a.min_increment).filter(v => v <= maxBid(a))
+        <div class="au-quick">${[0, 1, 2].map(k => minBid(a) + k * a.min_increment).filter(v => v <= maxBid(a) && v !== a.buy_now_price)
           .map(v => `<button type="button" class="au-chip" data-v="${v}">${baht(v)}</button>`).join('')}</div>
         <div class="err" id="au-bid-err"></div>
-      </form>`;
+      </form>${buyNowHTML(a)}`;
   }
   root.innerHTML = `
     <div class="au-topbar"><button type="button" class="mb-back" id="au-back"><i class="ph ph-arrow-left"></i>รายการประมูลทั้งหมด</button>
@@ -350,26 +387,15 @@ function renderDetail(a, bids) {
     toast('ยกเลิกแล้ว');
     window.go('auction');
   });
+  const buy = $('#au-buynow');
+  if (buy) buy.addEventListener('click', () => { if (readyToBid($('#au-buy-err'))) openBidConfirm(a, a.buy_now_price); });
   const form = $('#au-bid-form');
   if (form) {
     form.querySelectorAll('.au-chip').forEach(c => c.addEventListener('click', () => { $('#au-amount').value = c.dataset.v; }));
     form.addEventListener('submit', async e => {
       e.preventDefault();
       const errEl = $('#au-bid-err');
-      errEl.textContent = '';
-      const prof = me();
-      if (!prof) { window.openAuthModal('login'); return; }
-      if (!prof.page_name || !prof.facebook_url) {
-        errEl.textContent = 'กรอกชื่อเพจและลิงก์ Facebook ในโปรไฟล์ให้ครบก่อนบิด';
-        window.openProfileModal();
-        return;
-      }
-      if (!window.isFacebookUrl(prof.facebook_url)) {
-        errEl.textContent = 'ลิงก์ Facebook ในโปรไฟล์ไม่ถูกต้อง แก้เป็นลิงก์เพจหรือโปรไฟล์ Facebook ของคุณก่อนบิด';
-        toast(errEl.textContent);
-        window.openProfileModal();
-        return;
-      }
+      if (!readyToBid(errEl)) return;
       const amount = parseInt($('#au-amount').value, 10);
       if (!amount || amount < minBid(a)) { errEl.textContent = `ต้องบิดอย่างน้อย ${baht(minBid(a))}`; return; }
       if (amount > maxBid(a)) { errEl.textContent = `บิดได้ครั้งละไม่เกิน +${baht(raiseOf(a))} (สูงสุด ${baht(maxBid(a))})`; return; }
@@ -385,20 +411,22 @@ function hasAgreed(a) { try { return localStorage.getItem(agreedKey(a)) === '1';
 function saveAgreed(a) { try { localStorage.setItem(agreedKey(a), '1'); } catch {} }
 
 function openBidConfirm(a, amount) {
-  const agreed = hasAgreed(a);
+  const buying = amount === a.buy_now_price; /* ปิดด่วน: ต้องติ๊กรับทุกครั้ง เพราะกดแล้วจบเลย */
+  const agreed = !buying && hasAgreed(a);
   if (document.activeElement) document.activeElement.blur();
   $('#modal-slot').innerHTML = `
   <div class="modal-overlay" id="au-ov"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="bc-title">
     <button type="button" class="close" id="au-x" aria-label="ปิด">&times;</button>
-    <h3 id="bc-title">ยืนยันการบิด</h3>
+    <h3 id="bc-title">${buying ? 'ยืนยันปิดด่วน' : 'ยืนยันการบิด'}</h3>
     <div class="bc-item"><span class="bc-photo">${photoHTML(a, 28)}</span>
       <span><b data-no-tr>${esc(a.title)}</b><small>ผู้ขาย <span data-no-tr>${esc(nameOf(a.seller))}</span></small></span></div>
-    <div class="bc-amount"><small>ยอดที่คุณจะบิด</small><b>${baht(amount)}</b></div>
+    <div class="bc-amount"><small>${buying ? 'ราคาปิดด่วนที่คุณต้องจ่าย' : 'ยอดที่คุณจะบิด'}</small><b>${baht(amount)}</b></div>
     ${agreed ? '<p class="bc-agreed">ถ้าชนะ ต้องซื้อจริงตามยอดนี้</p>' : `<label class="bc-check"><input type="checkbox" id="bc-ok">
-      <span><b>ถ้าชนะ ต้องซื้อจริง</b><small>ฉันจะติดต่อผู้ขายและจ่ายเงินตามยอดที่บิดนี้</small></span></label>`}
+      <span>${buying ? '<b>ฉันซื้อจริงที่ราคานี้</b><small>กดแล้วประมูลปิดทันที ยกเลิกเองไม่ได้ ฉันจะติดต่อผู้ขายและจ่ายเงิน</small>'
+        : '<b>ถ้าชนะ ต้องซื้อจริง</b><small>ฉันจะติดต่อผู้ขายและจ่ายเงินตามยอดที่บิดนี้</small>'}</span></label>`}
     <div class="modal-actions">
-      <button type="button" class="btn ghost" id="bc-cancel">กลับไปแก้</button>
-      <button type="button" class="btn primary" id="bc-go"${agreed ? '' : ' disabled'}>ยืนยันบิด</button>
+      <button type="button" class="btn ghost" id="bc-cancel">${buying ? 'ยังไม่ซื้อ' : 'กลับไปแก้'}</button>
+      <button type="button" class="btn primary" id="bc-go"${agreed ? '' : ' disabled'}>${buying ? 'ยืนยันปิดด่วน' : 'ยืนยันบิด'}</button>
     </div>
   </div></div>`;
   const ov = $('#au-ov'), ok = $('#bc-ok'), go = $('#bc-go');
@@ -420,18 +448,18 @@ function openBidConfirm(a, amount) {
   go.addEventListener('click', async () => {
     if (sending || (ok && !ok.checked)) return;
     sending = true;
-    saveAgreed(a);
+    if (!buying) saveAgreed(a);
     go.disabled = true;
-    go.textContent = 'กำลังบิด...';
+    go.textContent = buying ? 'กำลังปิดด่วน...' : 'กำลังบิด...';
     let error;
     try { ({ error } = await sb.rpc('place_bid', { p_auction_id: a.id, p_amount: amount })); }
     catch (err) { error = err; }
     close();
-    toast(error ? error.message : `บิด ${baht(amount)} แล้ว`);
+    toast(error ? error.message : buying ? `ปิดด่วนสำเร็จ คุณชนะที่ ${baht(amount)}` : `บิด ${baht(amount)} แล้ว`);
     if (location.hash !== '#auction/' + a.id) return;
     await refreshDetail(a.id);
     /* ใส่ข้อความหลังโหลดราคาใหม่ ไม่งั้นจะถูกล้างไปพร้อมฟอร์มเดิม */
-    const errEl = error && $('#au-bid-err');
+    const errEl = error && ($(buying ? '#au-buy-err' : '#au-bid-err') || $('#au-bid-err'));
     if (errEl) errEl.textContent = error.message;
   });
 }
@@ -581,6 +609,8 @@ function openCreate() {
       </div>
       <label for="au-max">บิดสูงสุดต่อครั้ง (บาท)</label><input id="au-max" type="number" inputmode="numeric" min="1" value="100" required>
       <p class="au-fine" style="margin:4px 0 0">กันคนบิดกระโดดทีเดียวสูงเกินไป แต่ละครั้งบิดขึ้นได้ไม่เกินจำนวนนี้ (ต้องไม่น้อยกว่าขั้นบิด)</p>
+      <label for="au-bn">ราคาปิดด่วน (บาท) ไม่บังคับ</label><input id="au-bn" type="number" inputmode="numeric" min="1" max="10000000" placeholder="เว้นว่างไว้ถ้าไม่ต้องการ">
+      <p class="au-fine" style="margin:4px 0 0">ใครกดซื้อที่ราคานี้ชนะเลย ประมูลปิดทันที ไม่ต้องรอหมดเวลา</p>
       <label for="au-dur">ระยะเวลาประมูล</label>
       <select id="au-dur">${[[1, '1 ชั่วโมง'], [3, '3 ชั่วโมง'], [12, '12 ชั่วโมง'], ...[1, 2, 3, 4, 5, 6, 7].map(d => [d * 24, `${d} วัน`])]
         .map(([h, l]) => `<option value="${h}"${h === 72 ? ' selected' : ''}>${l}</option>`).join('')}
@@ -619,6 +649,11 @@ function openCreate() {
     if (parseInt($('#au-max').value, 10) < parseInt($('#au-inc').value, 10)) {
       errEl.textContent = 'บิดสูงสุดต่อครั้งต้องไม่น้อยกว่าขั้นบิดขั้นต่ำ'; return;
     }
+    const buyNow = parseInt($('#au-bn').value, 10) || null;
+    const buyNowMin = parseInt($('#au-start').value, 10) + parseInt($('#au-inc').value, 10);
+    if (buyNow && buyNow < buyNowMin) {
+      errEl.textContent = `ราคาปิดด่วนต้องไม่น้อยกว่า ${baht(buyNowMin)} (ราคาเริ่ม + ขั้นบิด)`; return;
+    }
     let endsAt = null;
     if ($('#au-dur').value === 'custom') {
       const t = new Date($('#au-ends').value).getTime();
@@ -645,6 +680,7 @@ function openCreate() {
         p_max_raise: parseInt($('#au-max').value, 10),
         p_duration_hours: endsAt ? 24 : parseInt($('#au-dur').value, 10),
         p_ends_at: endsAt,
+        ...(buyNow && { p_buy_now_price: buyNow }),
       });
       if (error) throw error;
       closeModal();
