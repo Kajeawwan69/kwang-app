@@ -1,5 +1,5 @@
-/* แท็บแจ้งข้อเสนอแนะ: สมาชิกส่งข้อความถึงแอดมิน / แอดมินดูกล่องข้อความ
-   สิทธิ์ทั้งหมดบังคับที่ฐานข้อมูล (sql/feedback.sql) */
+/* แท็บแจ้งข้อเสนอแนะ: สมาชิกส่งข้อความถึงแอดมินและอ่านคำตอบ / แอดมินดูกล่องข้อความและตอบกลับ
+   สิทธิ์ทั้งหมดบังคับที่ฐานข้อมูล (sql/feedback.sql, sql/feedback_reply.sql) */
 (() => {
 'use strict';
 
@@ -14,20 +14,38 @@ const fmtDate = iso => {
 };
 const CATS = ['ข้อเสนอแนะ', 'แจ้งปัญหาการใช้งาน', 'แจ้งผู้ใช้ที่น่าสงสัย', 'อื่นๆ'];
 
+const REPLY_MAX = 2000;
+const myId = () => (window.getCurrentProfile && window.getCurrentProfile() || {}).id;
+const isUnseen = f => !!f.reply && !f.reply_seen_at && f.user_id === myId();
+
+function replyHTML(f) {
+  if (!f.reply) return '';
+  return `
+      <div class="fb-reply">
+        <div class="fb-reply-head"><b><i class="ph-fill ph-seal-check"></i>คำตอบจากทีมงาน LIANGDUANG</b>
+          <span class="fb-meta">${esc(fmtDate(f.replied_at))}</span>${isUnseen(f) ? '<em class="fb-new">คำตอบใหม่</em>' : ''}</div>
+        <p class="fb-msg" data-no-tr>${esc(f.reply)}</p>
+      </div>`;
+}
+
 function rowHTML(f, staff) {
   const done = f.status === 'จัดการแล้ว';
   const who = staff && f.sender
     ? `<a href="#profile/${esc(f.user_id)}">${esc(f.sender.display_name || f.sender.username || 'สมาชิก')}</a> · `
     : '';
   return `
-    <div class="fb-item${done ? ' fb-done' : ''}">
+    <div class="fb-item${done ? ' fb-done' : ''}${f.reply ? ' fb-replied' : ''}" data-id="${esc(f.id)}">
       <div class="fb-item-head">
         <span class="fb-cat">${esc(f.category)}</span>
         <span class="fb-meta">${who}${esc(fmtDate(f.created_at))}</span>
         <span class="fb-status">${done ? '<i class="ph-fill ph-check-circle"></i>จัดการแล้ว' : 'ใหม่'}</span>
       </div>
       <p class="fb-msg">${esc(f.message)}</p>
-      ${staff ? `<button type="button" class="btn ghost fb-toggle" data-id="${esc(f.id)}" data-next="${done ? 'ใหม่' : 'จัดการแล้ว'}">${done ? 'ย้ายกลับเป็นใหม่' : 'ทำเครื่องหมายว่าจัดการแล้ว'}</button>` : ''}
+${replyHTML(f)}
+      ${staff ? `<div class="fb-actions">
+        <button type="button" class="btn ${f.reply ? 'ghost' : 'primary'} fb-reply-btn">${f.reply ? 'แก้ไขคำตอบ' : 'ตอบกลับ'}</button>
+        <button type="button" class="btn ghost fb-toggle">${done ? 'ย้ายกลับเป็นใหม่' : 'ทำเครื่องหมายว่าจัดการแล้ว'}</button>
+      </div>` : ''}
     </div>`;
 }
 
@@ -104,14 +122,89 @@ async function loadList(staff) {
   /* แอดมินเห็นอันใหม่ก่อน */
   const rows = staff ? [...data].sort((a, b) => (a.status === 'ใหม่' ? 0 : 1) - (b.status === 'ใหม่' ? 0 : 1)) : data;
   list.innerHTML = rows.map(f => rowHTML(f, staff)).join('');
-  list.querySelectorAll('.fb-toggle').forEach(btn => btn.addEventListener('click', async () => {
-    btn.disabled = true;
-    const { error: err } = await sb.rpc('set_feedback_status', { p_id: btn.dataset.id, p_status: btn.dataset.next });
-    if (err) { btn.disabled = false; toast(err.message); return; }
-    loadList(staff);
-  }));
+  const byId = new Map(rows.map(f => [f.id, f]));
+  if (staff) list.querySelectorAll('.fb-item').forEach(el => bindRow(el, byId.get(el.dataset.id)));
+  markSeen(rows);
+}
+
+/* อัปเดตเฉพาะข้อความที่กด ไม่โหลดทั้งรายการใหม่ คำตอบที่พิมพ์ค้างไว้ในข้อความอื่นจะได้ไม่หาย */
+function redrawRow(el, f) {
+  const box = document.createElement('div');
+  box.innerHTML = rowHTML(f, true);
+  const next = box.firstElementChild;
+  el.replaceWith(next);
+  bindRow(next, f);
+}
+
+function bindRow(el, f) {
+  el.querySelector('.fb-toggle').addEventListener('click', async e => {
+    const btn = e.currentTarget; btn.disabled = true;
+    const status = f.status === 'จัดการแล้ว' ? 'ใหม่' : 'จัดการแล้ว';
+    const { error } = await sb.rpc('set_feedback_status', { p_id: f.id, p_status: status });
+    if (error) { btn.disabled = false; toast(error.message); return; }
+    redrawRow(el, { ...f, status });
+  });
+  el.querySelector('.fb-reply-btn').addEventListener('click', () => openReply(el, f));
+}
+
+function openReply(el, f) {
+  const form = document.createElement('form');
+  form.className = 'fb-reply-form';
+  form.innerHTML = `
+    <label for="fb-r-${esc(f.id)}">คำตอบถึงสมาชิก</label>
+    <textarea id="fb-r-${esc(f.id)}" rows="7" maxlength="${REPLY_MAX}" required placeholder="พิมพ์คำตอบ ขึ้นบรรทัดใหม่ได้"></textarea>
+    <div class="fb-foot"><span class="fb-r-count"></span>
+      <button type="button" class="btn ghost fb-r-cancel">ยกเลิก</button>
+      <button type="submit" class="btn primary fb-r-send">${f.reply ? 'บันทึกคำตอบ' : 'ส่งคำตอบ'}</button></div>
+    <p class="fb-r-note">เห็นได้เฉพาะสมาชิกที่ส่งข้อความนี้และทีมงาน</p>`;
+  const actions = el.querySelector('.fb-actions');
+  const ta = form.querySelector('textarea');
+  const count = () => { form.querySelector('.fb-r-count').textContent = `${ta.value.length}/${REPLY_MAX}`; };
+  ta.value = f.reply || '';
+  count();
+  ta.addEventListener('input', count);
+  form.querySelector('.fb-r-cancel').addEventListener('click', () => { form.remove(); actions.hidden = false; });
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const reply = ta.value.trim();
+    if (!reply) { toast('พิมพ์คำตอบก่อนครับ'); return; }
+    const btn = form.querySelector('.fb-r-send'); btn.disabled = true;
+    const { error } = await sb.rpc('reply_feedback', { p_id: f.id, p_reply: reply });
+    if (error) { btn.disabled = false; toast(error.message); return; }
+    toast('ส่งคำตอบแล้ว สมาชิกจะเห็นในแท็บนี้');
+    redrawRow(el, { ...f, reply, replied_at: new Date().toISOString(), reply_seen_at: null, status: 'จัดการแล้ว' });
+  });
+  actions.hidden = true;
+  actions.after(form);
+  ta.focus();
+}
+
+/* ---------- ตัวเลขบนเมนู: คำตอบที่ยังไม่ได้อ่าน ---------- */
+function setBadge(n) {
+  const tab = document.querySelector('.tab[data-tab="feedback"]');
+  if (!tab) return;
+  let b = tab.querySelector('.tab-badge');
+  if (!n) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('span'); b.className = 'tab-badge'; tab.appendChild(b); }
+  b.textContent = n > 9 ? '9+' : n;
+  b.setAttribute('aria-label', `คำตอบใหม่ ${n} ข้อความ`);
+}
+
+async function refreshBadge() {
+  const id = myId();
+  if (!id) { setBadge(0); return; }
+  const { count, error } = await sb.from('feedback').select('id', { count: 'exact', head: true })
+    .eq('user_id', id).not('reply', 'is', null).is('reply_seen_at', null);
+  if (!error && id === myId()) setBadge(count || 0);
+}
+
+async function markSeen(rows) {
+  const ids = rows.filter(isUnseen).map(f => f.id);
+  if (!ids.length) return;
+  const { error } = await sb.rpc('mark_feedback_replies_seen', { p_ids: ids });
+  if (!error) refreshBadge();
 }
 
 window.addEventListener('tab-shown', e => { if (e.detail.tab === 'feedback') render(); });
-window.addEventListener('profile-updated', () => { if (location.hash.startsWith('#feedback')) render(); });
+window.addEventListener('profile-updated', () => { refreshBadge(); if (location.hash.startsWith('#feedback')) render(); });
 })();

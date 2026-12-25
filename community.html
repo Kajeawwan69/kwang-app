@@ -1025,7 +1025,22 @@ button.mb-tile:hover,.mb-qa-tile:hover,.sc-card:hover,.mb-card:hover{box-shadow:
 .fb-done .fb-status{color:#2e7d4f}
 .fb-done{opacity:.72}
 .fb-msg{margin:8px 0 0;white-space:pre-wrap;word-break:break-word;font-size:14.5px;line-height:1.6}
-.fb-item .btn{margin-top:10px;font-size:13px;padding:7px 12px}
+.fb-item .btn{margin-top:10px;font-size:13px;padding:7px 12px;font-family:inherit}
+.fb-done.fb-replied{opacity:1}
+.fb-actions{display:flex;flex-wrap:wrap;gap:8px}
+.fb-actions[hidden]{display:none}
+.fb-reply{margin-top:12px;padding:12px 14px;border-radius:12px;background:#f1f5ee;border:1px solid #d5e0d0}
+.fb-reply-head{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;font-size:12.5px}
+.fb-reply-head b{display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--leaf-deep)}
+.fb-new{font-style:normal;font-weight:600;color:#fff;background:#b4501f;border-radius:999px;padding:1px 9px}
+.fb-reply-form{display:flex;flex-direction:column;gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+.fb-reply-form label{font-size:13px;font-weight:600;color:var(--text-2)}
+.fb-reply-form textarea{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;line-height:1.6;background:#fff;resize:vertical}
+.fb-reply-form .fb-foot span{margin-right:auto}
+.fb-reply-form .fb-foot .btn{margin-top:0}
+.fb-r-note{margin:0;font-size:12.5px;color:var(--text-3)}
+.tab-badge{min-width:18px;height:18px;box-sizing:border-box;padding:0 5px;border-radius:999px;background:#c8501f;color:#fff;font-size:11px;font-weight:600;line-height:18px;text-align:center;margin-left:auto}
+@media(max-width:899px){.tab-badge{position:absolute;top:0;left:calc(50% + 6px);margin:0}}
 /* ผลเช็คคำขอรหัส TWB กับชีต */
 .twb-check{flex-basis:100%;display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.5;padding:8px 10px;border-radius:10px;background:var(--surface-2);color:var(--text-2)}
 .twb-check>i{font-size:18px;flex-shrink:0;margin-top:1px}
