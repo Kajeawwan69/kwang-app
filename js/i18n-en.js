@@ -377,7 +377,6 @@ window.LD_EN = {
   "คำตอบจากทีมงาน LIANGDUANG": "Reply from the LIANGDUANG team",
   "คำตอบใหม่": "New reply",
   "คำตอบใหม่ {0} ข้อความ": "{0} new replies",
-  "ทีมงานตอบกลับข้อความที่ส่งในแท็บแจ้งข้อเสนอแนะได้แล้ว คำตอบอยู่ใต้ข้อความของคุณ เห็นเฉพาะคุณกับทีมงาน และมีตัวเลขบนเมนูเมื่อมีคำตอบใหม่": "The team can now reply to messages sent in the Feedback tab. Replies appear under your message, only you and the team can see them, and the menu shows a number when there's a new one",
   "เขียนรายละเอียดอีกนิดครับ (อย่างน้อย {0} ตัวอักษร)": "Please add a little more detail (at least {0} characters)",
   "ข้อความยาวเกิน {0} ตัวอักษร": "Message is longer than {0} characters",
   "ส่งได้ไม่เกิน {0} ข้อความต่อชั่วโมง ลองใหม่ภายหลังครับ": "You can send up to {0} messages per hour. Please try again later.",
