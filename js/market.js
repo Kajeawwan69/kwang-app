@@ -104,33 +104,176 @@ async function loadItems(append = false) {
   }
 }
 
+/* ================= ร้านค้า: รวมโพสต์ขายของผู้ขายคนเดียวกันเป็นร้านเดียว ================= */
+
+let view = 'shops'; /* 'shops' = แยกตามร้าน, 'items' = รายการทั้งหมด */
+let backTo = 'market'; /* หน้าตลาดล่าสุดที่เปิด ใช้กับปุ่มกลับในหน้ารายละเอียด */
+const shops = { all: [], req: 0 };
+const SHOP_ARG = /^shop-([0-9a-f-]{36})$/;
+const shopHash = id => `market/shop-${id}`;
+
+/* ดึงโพสต์ที่ยังขายอยู่ทั้งหมด (หรือของร้านเดียว) ทีละ 1000 แถว ตามเพดานของ Supabase */
+async function fetchOnSale(sellerId) {
+  const rows = [];
+  for (;;) {
+    let q = sb.from('listings').select(CARD_COLS).in('status', ['active', 'reserved']);
+    if (sellerId) q = q.eq('seller_id', sellerId);
+    const { data, error } = await q.order('created_at', { ascending: false }).order('id').range(rows.length, rows.length + 999);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < 1000) return rows;
+  }
+}
+async function fetchRatings(codes) {
+  if (!codes.length) return new Map();
+  const { data } = await sb.from('seller_rating_summary').select('*').in('seller_code', codes);
+  return new Map((data || []).map(r => [r.seller_code, r]));
+}
+const ratingHTML = r => r ? `<span class="mk-rate"><i class="ph-fill ph-star"></i>${Number(r.avg_rating).toFixed(1)}</span>` : '';
+
+async function loadShops() {
+  const req = ++shops.req;
+  try {
+    const rows = await fetchOnSale();
+    const by = new Map();
+    rows.forEach(l => {
+      if (!by.has(l.seller_id)) by.set(l.seller_id, { id: l.seller_id, code: l.seller_code, seller: l.seller, items: [] });
+      by.get(l.seller_id).items.push(l);
+    });
+    const ratings = await fetchRatings([...by.values()].map(s => s.code));
+    if (req !== shops.req) return;
+    shops.all = [...by.values()].map(s => ({ ...s, rating: ratings.get(s.code) }));
+    renderShops();
+  } catch (err) {
+    const box = $('#mk-items');
+    if (req === shops.req && box && view === 'shops') box.innerHTML = `<div class="empty">โหลดไม่สำเร็จ: ${esc(err.message)}</div>`;
+  }
+}
+
+/* รูปโชว์หน้าร้าน: 1 รูปเต็ม, 2 รูปแบ่งครึ่ง, 3 รูปขึ้นไปรูปใหญ่ 1 รูปเล็ก 2 */
+function shopCard(s) {
+  const shown = s.items.slice(0, 3), rest = s.items.length - shown.length;
+  return `
+  <a class="mk-shop" href="#${shopHash(esc(s.id))}">
+    <div class="mk-shop-head"><span class="au-av">${avatarHTML(s.seller)}</span>
+      <span class="mk-shop-name"><b data-no-tr>${esc(nameOf(s.seller))}</b><small><i class="ph-fill ph-seal-check"></i>${esc(s.code)}${ratingHTML(s.rating)}</small></span>
+      <span class="mk-shop-n">${s.items.length} รายการ</span></div>
+    <div class="mk-shop-ph n${shown.length}">${shown.map((l, i) => `<span>${photoHTML(l)}${i === 2 && rest ? `<em>+${rest}</em>` : ''}</span>`).join('')}</div>
+    <div class="mk-shop-foot"><span>เริ่มต้น <b>${baht(Math.min(...s.items.map(l => l.price)))}</b></span><span class="mk-shop-go">เข้าร้าน<i class="ph ph-caret-right"></i></span></div>
+  </a>`;
+}
+
+/* ค้นหาได้ทั้งชื่อร้าน รหัส TWB และชื่อสินค้า ถ้าเจอที่สินค้า รูปหน้าร้านจะโชว์ตัวที่ตรงกับคำค้น */
+function renderShops() {
+  const box = $('#mk-items');
+  if (!box || view !== 'shops') return;
+  const word = filter.q.trim().toLowerCase();
+  const has = t => String(t || '').toLowerCase().includes(word);
+  const found = shops.all.map(s => {
+    let items = s.items;
+    if (filter.beetle) items = items.filter(l => l.beetle === filter.beetle);
+    if (word && ![nameOf(s.seller), s.seller && s.seller.page_name, s.code].some(has)) items = items.filter(l => has(l.title));
+    return { ...s, items };
+  }).filter(s => s.items.length);
+  $('#mk-count').textContent = `พบ ${found.length.toLocaleString('en-US')} ร้าน`;
+  $('#mk-clear').hidden = !(word || filter.beetle);
+  if (found.length) box.innerHTML = `<div class="mk-shops">${found.map(shopCard).join('')}</div>`;
+  else if (shops.all.length) {
+    box.innerHTML = `<div class="mb-empty"><i class="ph-fill ph-storefront"></i><p>ไม่พบร้านที่ตรงกับตัวกรอง</p><button type="button" class="btn ghost" id="mk-clear-2">ล้างตัวกรอง</button></div>`;
+    $('#mk-clear-2').addEventListener('click', clearFilters);
+  } else {
+    box.innerHTML = '<div class="mb-empty"><i class="ph-fill ph-storefront"></i><p>ยังไม่มีโพสต์ขาย</p><button type="button" class="btn primary" id="mk-new-2">โพสต์ขายรายการแรก</button></div>';
+    $('#mk-new-2').addEventListener('click', openCreate);
+  }
+}
+
+async function showShop(id) {
+  const root = $('#market-root');
+  const still = () => current.tab === 'market' && current.arg === `shop-${id}`;
+  const top = '<button type="button" class="mb-back" id="mk-back"><i class="ph ph-arrow-left"></i>กลับไปตลาด</button>';
+  const bindBack = () => $('#mk-back').addEventListener('click', () => window.go('market'));
+  root.innerHTML = '<div class="skel" style="height:220px"></div>';
+  let items, rating;
+  try {
+    items = await fetchOnSale(id);
+    if (items.length) rating = (await fetchRatings([items[0].seller_code])).get(items[0].seller_code);
+  } catch (err) {
+    if (!still()) return;
+    root.innerHTML = `<div class="au-topbar">${top}</div><div class="empty">โหลดไม่สำเร็จ: ${esc(err.message)}</div>`;
+    bindBack();
+    return;
+  }
+  if (!still()) return;
+  if (!items.length) {
+    root.innerHTML = `<div class="au-topbar">${top}</div>
+      <div class="mb-empty"><i class="ph-fill ph-storefront"></i><p>ตอนนี้ร้านนี้ไม่มีรายการขาย</p><a class="btn ghost" href="#profile/${esc(id)}">ดูโปรไฟล์และรีวิว</a></div>`;
+    bindBack();
+    return;
+  }
+  const { seller, seller_code: code } = items[0];
+  const fb = window.isFacebookUrl(seller.facebook_url) ? seller.facebook_url : '';
+  const mine = !!me() && me().id === id;
+  const kinds = Object.keys(BEETLES).filter(k => items.some(l => l.beetle === k));
+  if (items.some(l => !BEETLES[l.beetle])) kinds.push('other');
+  root.innerHTML = `
+    <div class="au-topbar">${top}<button type="button" class="au-share mk-share"><i class="ph ph-share-network"></i>แชร์ร้าน</button></div>
+    <section class="mk-front">
+      <div class="mk-front-who"><span class="au-av">${avatarHTML(seller)}</span>
+        <div><h1 class="au-h1" data-no-tr>${esc(nameOf(seller))}</h1>
+          <p><i class="ph-fill ph-seal-check"></i>${esc(code)}${rating ? `${ratingHTML(rating)}<span>จาก ${rating.review_count} รีวิว</span>` : ''}</p>
+          <a href="#profile/${esc(id)}">ดูโปรไฟล์และรีวิว</a></div></div>
+      <div class="mk-front-act">${mine ? '<button type="button" class="btn au-gold" id="mk-new"><i class="ph ph-plus"></i>โพสต์ขาย</button>'
+        : `${fb ? `<a class="btn au-gold" href="${esc(fb)}" target="_blank" rel="noopener"><i class="ph-fill ph-facebook-logo"></i>ทักร้านทาง Facebook</a>` : ''}
+          ${seller.line_id ? `<span class="mk-front-line">Line ID: <b data-no-tr>${esc(seller.line_id)}</b></span>` : ''}`}</div>
+    </section>
+    ${kinds.length > 1 ? `<div class="au-chips" role="group" aria-label="ชนิดด้วง">${['', ...kinds].map(k =>
+      `<button type="button" class="au-chip" data-k="${k}">${k ? BEETLES[k] || 'อื่นๆ' : 'ทั้งหมด'}</button>`).join('')}</div>` : ''}
+    <div class="mk-bar"><span id="mk-count" role="status"></span></div>
+    <div class="mk-grid mk-in-shop" id="mk-items"></div>`;
+  const draw = kind => {
+    const shown = items.filter(l => !kind || (BEETLES[l.beetle] ? l.beetle : 'other') === kind);
+    $('#mk-items').innerHTML = shown.map(cardHTML).join('');
+    $('#mk-count').textContent = `${shown.length} รายการในร้านนี้`;
+    root.querySelectorAll('.au-chip').forEach(c => { c.classList.toggle('on', c.dataset.k === kind); c.setAttribute('aria-pressed', String(c.dataset.k === kind)); });
+  };
+  root.querySelectorAll('.au-chip').forEach(c => c.addEventListener('click', () => draw(c.dataset.k)));
+  const create = $('#mk-new'); if (create) create.addEventListener('click', openCreate);
+  root.querySelector('.mk-share').addEventListener('click', () => shareLink(`${location.origin}${location.pathname}#${shopHash(id)}`, nameOf(seller), `ร้าน ${nameOf(seller)} ในตลาดด้วง LIANGDUANG`));
+  bindBack();
+  draw(kinds.includes(filter.beetle) ? filter.beetle : '');
+}
+
 function clearFilters() { Object.assign(filter, NO_FILTER); showList(); }
 
 function showList() {
   const root = $('#market-root');
+  const findText = view === 'shops' ? 'ค้นหาร้านหรือชื่อรายการ' : 'ค้นหาชื่อรายการ';
   const tile = (k, name, img) => `<button type="button" class="mk-kind" data-b="${k}" aria-pressed="${filter.beetle === k}">${img}<span>${name}</span></button>`;
   root.innerHTML = `
     <div class="au-head">
       <div><h1 class="au-h1">ตลาดด้วง</h1><p class="mk-lead">ผู้ขายทุกคนยืนยันรหัส TWB แล้ว</p></div>
       <button type="button" class="btn au-gold" id="mk-new"><i class="ph ph-plus"></i>โพสต์ขาย</button>
     </div>
+    <div class="mk-status mk-view" role="group" aria-label="มุมมองตลาด">
+      <button type="button" data-v="shops" aria-pressed="${view === 'shops'}">ร้านค้า</button>
+      <button type="button" data-v="items" aria-pressed="${view === 'items'}">รายการทั้งหมด</button></div>
     <div class="mk-kinds" role="group" aria-label="ชนิดด้วง">
       ${tile('', 'ทั้งหมด', '<i class="ph-fill ph-storefront"></i>')}
       ${Object.entries(BEETLES).map(([k, t]) => tile(k, t, `<img src="img/forum/${k}.webp" alt="" width="52" height="52">`)).join('')}
     </div>
-    <div class="mk-filters">
-      <div class="mk-q"><i class="ph ph-magnifying-glass"></i><input type="search" id="mk-q" placeholder="ค้นหาชื่อรายการ" aria-label="ค้นหาชื่อรายการ" maxlength="60" value="${esc(filter.q)}"></div>
+    <div class="mk-filters${view === 'shops' ? ' only-q' : ''}">
+      <div class="mk-q"><i class="ph ph-magnifying-glass"></i><input type="search" id="mk-q" placeholder="${findText}" aria-label="${findText}" maxlength="60" value="${esc(filter.q)}"></div>${view === 'shops' ? '' : `
       <label><span>ประเภท</span><select id="mk-fcat">${options({ '': 'ทุกประเภท', ...Object.fromEntries(CATEGORIES.map(c => [c, c])) }, filter.cat)}</select></label>
       <label><span>ราคา</span><select id="mk-fprice">${options(PRICES, filter.price)}</select></label>
       <div class="mk-range" id="mk-range"${filter.price === 'custom' ? '' : ' hidden'}>
         <input type="number" id="mk-min" inputmode="numeric" min="0" placeholder="ต่ำสุด (บาท)" aria-label="ราคาต่ำสุด" value="${esc(filter.min)}">
         <span>ถึง</span>
         <input type="number" id="mk-max" inputmode="numeric" min="0" placeholder="สูงสุด (บาท)" aria-label="ราคาสูงสุด" value="${esc(filter.max)}">
-      </div>
+      </div>`}
     </div>
     <div class="mk-bar"><span id="mk-count" role="status"></span>
       <button type="button" class="mb-link" id="mk-clear" hidden>ล้างตัวกรอง</button>
-      <select id="mk-sort" aria-label="เรียงตาม">${options(SORTS, filter.sort)}</select></div>
+      ${view === 'shops' ? '' : `<select id="mk-sort" aria-label="เรียงตาม">${options(SORTS, filter.sort)}</select>`}</div>
     <div id="mk-items"><div class="skel skel-row"></div><div class="skel skel-row"></div></div>
     <button type="button" class="mk-law" data-ldn-open><i class="ph-fill ph-warning-octagon"></i><span>ห้ามขายแมลงคุ้มครอง 20 ชนิด กดดูรายชื่อ</span></button>`;
   $('#mk-new').addEventListener('click', openCreate);
@@ -138,8 +281,18 @@ function showList() {
   root.querySelectorAll('.mk-kind').forEach(b => b.addEventListener('click', () => {
     filter.beetle = b.dataset.b;
     root.querySelectorAll('.mk-kind').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-    loadItems();
+    view === 'shops' ? renderShops() : loadItems();
   }));
+  root.querySelectorAll('.mk-view button').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.v === view) return;
+    view = b.dataset.v;
+    showList();
+  }));
+  if (view === 'shops') {
+    $('#mk-q').addEventListener('input', e => { filter.q = e.target.value; renderShops(); });
+    loadShops();
+    return;
+  }
   $('#mk-fcat').addEventListener('change', e => { filter.cat = e.target.value; loadItems(); });
   $('#mk-sort').addEventListener('change', e => { filter.sort = e.target.value; loadItems(); });
   $('#mk-fprice').addEventListener('change', e => {
@@ -197,7 +350,7 @@ function renderDetail(l) {
     if (isStaff(p)) action += '<button type="button" class="btn ghost mk-del" id="mk-del" style="justify-content:center"><i class="ph ph-trash"></i>ลบโพสต์ (แอดมิน)</button>';
   }
   root.innerHTML = `
-    <div class="au-topbar"><button type="button" class="mb-back" id="mk-back"><i class="ph ph-arrow-left"></i>กลับไปตลาด</button>
+    <div class="au-topbar"><button type="button" class="mb-back" id="mk-back"><i class="ph ph-arrow-left"></i>${backTo === 'market' ? 'กลับไปตลาด' : 'กลับไปหน้าร้าน'}</button>
       <button type="button" class="au-share mk-share"><i class="ph ph-share-network"></i>แชร์</button></div>
     <div class="au-detail">
       <div class="au-detail-photo">${galleryHTML(l)}</div>
@@ -209,6 +362,7 @@ function renderDetail(l) {
           <span class="au-av">${avatarHTML(l.seller)}</span>
           <span><b data-no-tr>${esc(nameOf(l.seller))}</b><small><i class="ph-fill ph-seal-check"></i> ${esc(l.seller_code)} · ดูโปรไฟล์และรีวิว</small></span>
         </a>
+        <a class="btn ghost mk-toshop" href="#${shopHash(esc(l.seller_id))}"><i class="ph ph-storefront"></i>ดูทุกรายการในร้านนี้</a>
         <div class="au-actions">${action}</div>
       </div>
     </div>
@@ -218,7 +372,7 @@ function renderDetail(l) {
         <p class="au-fine" style="margin-top:12px"><span>โพสต์เมื่อ</span> <span>${fmtDay(l.created_at)}</span></p></section>
     </div>`;
   bindGallery(root, l);
-  $('#mk-back').addEventListener('click', () => window.go('market'));
+  $('#mk-back').addEventListener('click', () => window.go(backTo));
   root.querySelectorAll('.mk-share').forEach(b => b.addEventListener('click', () => share(l)));
   root.querySelectorAll('.mk-status button').forEach(b => b.addEventListener('click', async () => {
     if (b.dataset.st === l.status) return;
@@ -238,10 +392,10 @@ function renderDetail(l) {
   });
 }
 
-async function share(l) {
-  const url = window.shareUrl('m', l.id);
+const share = l => shareLink(window.shareUrl('m', l.id), l.title, `ขาย ${l.title} ราคา ${baht(l.price)} ที่ LIANGDUANG`);
+async function shareLink(url, title, text) {
   if (navigator.share) {
-    try { await navigator.share({ title: l.title, text: `ขาย ${l.title} ราคา ${baht(l.price)} ที่ LIANGDUANG`, url }); return; }
+    try { await navigator.share({ title, text, url }); return; }
     catch (err) { if (err && err.name === 'AbortError') return; }
   }
   try { await navigator.clipboard.writeText(url); toast('คัดลอกลิงก์แล้ว วางในโพสต์หรือแชทได้เลย'); }
@@ -346,11 +500,16 @@ window.ldMarket = {
 
 window.addEventListener('tab-shown', e => {
   current = e.detail;
-  if (current.tab === 'market') { current.arg ? showDetail(current.arg) : showList(); }
+  if (current.tab !== 'market') return;
+  const shop = SHOP_ARG.exec(current.arg || '');
+  if (shop || !current.arg) backTo = current.arg ? 'market/' + current.arg : 'market';
+  shop ? showShop(shop[1]) : current.arg ? showDetail(current.arg) : showList();
 });
 /* ล็อกอิน/ออกระหว่างเปิดโพสต์ขายอยู่ ปุ่มของเจ้าของต้องเปลี่ยนตาม */
 window.addEventListener('profile-updated', () => {
-  if (current.tab === 'market' && current.arg) showDetail(current.arg);
+  if (current.tab !== 'market' || !current.arg) return;
+  const shop = SHOP_ARG.exec(current.arg);
+  shop ? showShop(shop[1]) : showDetail(current.arg);
 });
 
 })();

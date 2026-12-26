@@ -977,6 +977,42 @@ button.mb-tile:hover,.mb-qa-tile:hover,.sc-card:hover,.mb-card:hover{box-shadow:
 .mk-card-seller{display:flex;align-items:center;gap:4px;margin-top:auto;padding-top:5px}
 .mk-card-seller i{flex:none;color:#b98a1c}
 .mk-card-seller span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk-view{max-width:420px;margin-bottom:14px}
+.mk-filters.only-q{grid-template-columns:minmax(0,1fr)}
+.mk-shops{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.mk-shop{display:flex;flex-direction:column;min-width:0;border-radius:20px;overflow:hidden;background:var(--surface);border:1px solid var(--card-border);box-shadow:var(--card-shadow);color:var(--text);transition:transform 160ms ease,box-shadow 160ms ease}
+.mk-shop:hover{transform:translateY(-3px);box-shadow:var(--card-shadow-hover);color:var(--text)}
+.mk-shop-head{display:flex;align-items:center;gap:10px;padding:12px 14px}
+.mk-shop-head .au-av{width:42px;height:42px}
+.mk-shop-name{flex:1;min-width:0}
+.mk-shop-name b{display:block;font-size:16px;font-weight:600;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk-shop-name small{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--text-3)}
+.mk-shop-name small>i,.mk-front-who p>i{color:#b98a1c}
+.mk-rate{display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-weight:500}
+.mk-rate i{color:#d29a1e}
+.mk-shop-n{flex:none;font-size:14px;font-weight:500;color:var(--text-2)}
+.mk-shop-ph{display:grid;gap:3px;aspect-ratio:3/2}
+.mk-shop-ph.n2{grid-template-columns:1fr 1fr}
+.mk-shop-ph.n3{grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr}
+.mk-shop-ph.n3>span:first-child{grid-row:1/3}
+.mk-shop-ph>span{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;overflow:hidden;background:var(--forest-light);color:rgba(232,207,142,.55)}
+.mk-shop-ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mk-shop-ph em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(13,24,17,.6);color:#fff;font-size:22px;font-style:normal;font-weight:600}
+.mk-shop-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:auto;padding:11px 14px 12px;font-size:14px;color:var(--text-2)}
+.mk-shop-foot b{font-size:18px;font-weight:600;color:var(--leaf);font-variant-numeric:tabular-nums}
+.mk-shop-go{display:inline-flex;align-items:center;gap:3px;font-weight:600;color:var(--leaf-deep)}
+.mk-front{margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin-bottom:16px;padding:20px 22px;border-radius:22px;background:var(--leaf-deep);color:#fff}
+.mk-front-who{display:flex;align-items:center;gap:14px;min-width:0}
+.mk-front-who .au-av{width:68px;height:68px;font-size:26px}
+.mk-front-who>div{min-width:0}
+.mk-front h1{color:#fff;font-size:24px;overflow-wrap:anywhere}
+.mk-front-who p{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:2px 0;font-size:14px;color:rgba(255,255,255,.82)}
+.mk-front-who p>i,.mk-front .mk-rate i{color:var(--gold-light)}
+.mk-front-who a{display:inline-block;padding:4px 0;font-size:14px;color:var(--gold-light);text-decoration:underline}
+.mk-front-act{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}
+.mk-front-line{font-size:15px;user-select:text}
+.mk-in-shop .mk-card-seller{display:none}
+.mk-toshop{justify-content:center}
 .mk-more{text-align:center;margin-top:18px}
 .mk-law{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:22px 0;padding:8px 14px;border-radius:13px;border:1px solid #e3b4ae;background:#fdf1ef;color:#7a2318;font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
 .mk-law i{font-size:19px;color:#c0392b;flex:none}
@@ -987,6 +1023,9 @@ button.mb-tile:hover,.mb-qa-tile:hover,.sc-card:hover,.mb-card:hover{box-shadow:
   .mk-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mk-q{grid-column:1/-1}
   .mk-range{max-width:none}
+  .mk-view{max-width:none}
+  .mk-front{padding:18px 16px}
+  .mk-front-act,.mk-front-act .btn{width:100%;justify-content:center}
   .mk-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .mk-card-body{padding:10px 11px 12px}
 }
