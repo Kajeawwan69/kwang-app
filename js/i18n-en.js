@@ -780,4 +780,6 @@ window.LD_EN = {
   "ทัก Facebook": "Facebook",
   "คัดลอก Line ID": "Copy Line ID",
   "คัดลอก Line ID แล้ว": "Line ID copied",
+  "ตลาดแบ่งเป็นร้านค้าแล้ว เห็นรูปและราคาของแต่ละร้านได้จากหน้าแรก กดชื่อร้านเพื่อดูทุกรายการของร้านนั้น และแชร์ลิงก์ร้านได้": "The market is now organised by shop. See photos and prices from each shop on the first page, tap a shop name to see everything it sells, and share a link to the shop",
+  "ตัวกรองราคาอยู่ข้างช่องค้นหา และค้นหาได้ทั้งชื่อร้าน รหัส TWB และชื่อสินค้า": "The price filter now sits next to the search box, and you can search by shop name, TWB code or item name",
 };
