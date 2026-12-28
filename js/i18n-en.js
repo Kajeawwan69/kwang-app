@@ -764,7 +764,7 @@ window.LD_EN = {
   "ร้านค้า": "Shops",
   "รายการทั้งหมด": "All listings",
   "มุมมองตลาด": "Market view",
-  "ค้นหาร้านหรือชื่อรายการ": "Search shops or listings",
+  "ค้นหาร้านหรือสินค้า": "Search shops or listings",
   "พบ {0} ร้าน": "{0} shops",
   "ไม่พบร้านที่ตรงกับตัวกรอง": "No shops match these filters",
   "ตอนนี้ร้านนี้ไม่มีรายการขาย": "This shop has nothing for sale right now",

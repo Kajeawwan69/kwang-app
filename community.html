@@ -980,8 +980,9 @@ button.mb-tile:hover,.mb-qa-tile:hover,.sc-card:hover,.mb-card:hover{box-shadow:
 /* หน้าตลาดมีหัวข้อของตัวเองแล้ว ซ่อนชื่อเว็บซ้ำบนมือถือ สินค้าจะได้ขึ้นมาเร็วขึ้น */
 .world-content:has(#pane-market:not([style*="none"])) .world-title-m{display:none}
 #pane-market .au-head{margin:12px 0 14px;align-items:center}
-.mk-find{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;margin-bottom:12px}
-.mk-find input{width:100%;min-height:52px;box-sizing:border-box;padding:9px 14px 9px 44px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;font-size:16px}
+.mk-find{display:grid;grid-template-columns:minmax(0,1fr) 180px 320px;gap:12px;margin-bottom:12px}
+.mk-find input,.mk-find select{width:100%;min-height:52px;box-sizing:border-box;padding:9px 12px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;font-size:16px}
+.mk-find .mk-q input{padding-left:44px}
 .mk-shops{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:16px;margin-top:16px}
 .mk-shop{min-width:0;padding:6px 0 16px;border-radius:20px;overflow:hidden;background:var(--surface);border:1px solid var(--card-border);box-shadow:var(--card-shadow)}
 .mk-shop-head{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 16px 10px;color:var(--text)}
@@ -1036,8 +1037,12 @@ button.mb-tile:hover,.mb-qa-tile:hover,.sc-card:hover,.mb-card:hover{box-shadow:
   .mk-kind i{font-size:26px}
   .mk-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mk-range{max-width:none}
-  .mk-find{grid-template-columns:minmax(0,1fr);gap:10px;margin-bottom:10px}
-  .mk-find input{min-height:48px}
+  .mk-find{grid-template-columns:minmax(0,1fr) 128px;gap:10px;margin-bottom:10px}
+  .mk-find input,.mk-find select{min-height:48px}
+  .mk-find .mk-q input{padding-left:40px;padding-right:8px}
+  .mk-find .mk-view{grid-column:1/-1}
+  .mk-range{order:-1}
+  .mk-find .mk-q,.mk-find>select{order:-2}
   .mk-kinds{margin-bottom:12px}
   .mk-shops{grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px}
   .mk-shop-head{padding:8px 14px 10px}

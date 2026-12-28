@@ -165,7 +165,7 @@ function shopCard(s) {
   <article class="mk-shop">
     <a class="mk-shop-head" href="${href}"><span class="au-av">${avatarHTML(s.seller)}</span>
       <span class="mk-shop-name"><b data-no-tr>${esc(nameOf(s.seller))}</b><small><i class="ph-fill ph-seal-check"></i>${esc(s.code)}${ratingHTML(s.rating)}</small></span>
-      <span class="mk-shop-go"><span>${n > 1 ? `ดูทั้ง ${n} รายการ` : 'ดูร้าน'}</span><i class="ph ph-caret-right"></i></span></a>
+      <span class="mk-shop-go"><span>${n > 1 && n === s.total ? `ดูทั้ง ${n} รายการ` : 'ดูร้าน'}</span><i class="ph ph-caret-right"></i></span></a>
     <div class="mk-strip${n === 1 ? ' one' : ''}">${s.items.slice(0, STRIP_MAX).map(tileHTML).join('')}
       ${n > STRIP_MAX ? `<a class="mk-tile mk-tile-more" href="${href}"><b>+${n - STRIP_MAX}</b><span>ดูทั้งร้าน</span></a>` : ''}</div>
   </article>`;
@@ -176,16 +176,20 @@ function renderShops() {
   const box = $('#mk-items');
   if (!box || view !== 'shops') return;
   const word = filter.q.trim().toLowerCase();
+  const [min, max] = priceRange();
+  const filtering = !!(word || filter.beetle || min || max);
   const has = t => String(t || '').toLowerCase().includes(word);
   const found = shops.all.map(s => {
     let items = s.items;
     if (filter.beetle) items = items.filter(l => l.beetle === filter.beetle);
+    if (min) items = items.filter(l => l.price >= min);
+    if (max) items = items.filter(l => l.price <= max);
     if (word && ![nameOf(s.seller), s.seller && s.seller.page_name, s.code].some(has)) items = items.filter(l => has(l.title));
-    return { ...s, items };
+    return { ...s, items, total: s.items.length };
   }).filter(s => s.items.length);
   $('#mk-count').textContent = `พบ ${found.length.toLocaleString('en-US')} ร้าน`;
-  $('#mk-clear').hidden = !(word || filter.beetle);
-  $('#mk-clear').parentElement.hidden = !(word || filter.beetle); /* ไม่ได้กรองอยู่ ไม่ต้องมีแถวจำนวนร้าน */
+  $('#mk-clear').hidden = !filtering;
+  $('#mk-clear').parentElement.hidden = !filtering; /* ไม่ได้กรองอยู่ ไม่ต้องมีแถวจำนวนร้าน */
   if (found.length) box.innerHTML = `<div class="mk-shops">${found.map(shopCard).join('')}</div>`;
   else if (shops.all.length) {
     box.innerHTML = `<div class="mb-empty"><i class="ph-fill ph-storefront"></i><p>ไม่พบร้านที่ตรงกับตัวกรอง</p><button type="button" class="btn ghost" id="mk-clear-2">ล้างตัวกรอง</button></div>`;
@@ -260,7 +264,9 @@ function clearFilters() { Object.assign(filter, NO_FILTER); showList(); }
 
 function showList() {
   const root = $('#market-root');
-  const findText = view === 'shops' ? 'ค้นหาร้านหรือชื่อรายการ' : 'ค้นหาชื่อรายการ';
+  const findText = view === 'shops' ? 'ค้นหาร้านหรือสินค้า' : 'ค้นหาชื่อรายการ';
+  /* ร้านค้ากรองจากข้อมูลที่โหลดแล้ว ส่วนรายการทั้งหมดกรองที่ฐานข้อมูล */
+  const refresh = () => { view === 'shops' ? renderShops() : loadItems(); };
   const tile = (k, name, img) => `<button type="button" class="mk-kind" data-b="${k}" aria-pressed="${filter.beetle === k}">${img}<span>${name}</span></button>`;
   root.innerHTML = `
     <div class="au-head">
@@ -269,9 +275,15 @@ function showList() {
     </div>
     <div class="mk-find">
       <div class="mk-q"><i class="ph ph-magnifying-glass"></i><input type="search" id="mk-q" placeholder="${findText}" aria-label="${findText}" maxlength="60" value="${esc(filter.q)}"></div>
+      <select id="mk-fprice" aria-label="ราคา">${options(PRICES, filter.price)}</select>
       <div class="mk-status mk-view" role="group" aria-label="มุมมองตลาด">
         <button type="button" data-v="shops" aria-pressed="${view === 'shops'}">ร้านค้า</button>
         <button type="button" data-v="items" aria-pressed="${view === 'items'}">รายการทั้งหมด</button></div>
+      <div class="mk-range" id="mk-range"${filter.price === 'custom' ? '' : ' hidden'}>
+        <input type="number" id="mk-min" inputmode="numeric" min="0" placeholder="ต่ำสุด (บาท)" aria-label="ราคาต่ำสุด" value="${esc(filter.min)}">
+        <span>ถึง</span>
+        <input type="number" id="mk-max" inputmode="numeric" min="0" placeholder="สูงสุด (บาท)" aria-label="ราคาสูงสุด" value="${esc(filter.max)}">
+      </div>
     </div>
     <div class="mk-kinds" role="group" aria-label="ชนิดด้วง">
       ${tile('', 'ทั้งหมด', '<i class="ph-fill ph-storefront"></i>')}
@@ -279,16 +291,10 @@ function showList() {
     </div>
     ${view === 'shops' ? '' : `<div class="mk-filters">
       <select id="mk-fcat" aria-label="ประเภท">${options({ '': 'ทุกประเภท', ...Object.fromEntries(CATEGORIES.map(c => [c, c])) }, filter.cat)}</select>
-      <select id="mk-fprice" aria-label="ราคา">${options(PRICES, filter.price)}</select>
-      <div class="mk-range" id="mk-range"${filter.price === 'custom' ? '' : ' hidden'}>
-        <input type="number" id="mk-min" inputmode="numeric" min="0" placeholder="ต่ำสุด (บาท)" aria-label="ราคาต่ำสุด" value="${esc(filter.min)}">
-        <span>ถึง</span>
-        <input type="number" id="mk-max" inputmode="numeric" min="0" placeholder="สูงสุด (บาท)" aria-label="ราคาสูงสุด" value="${esc(filter.max)}">
-      </div>
+      <select id="mk-sort" aria-label="เรียงตาม">${options(SORTS, filter.sort)}</select>
     </div>`}
     <div class="mk-bar"><span id="mk-count" role="status"></span>
-      <button type="button" class="mb-link" id="mk-clear" hidden>ล้างตัวกรอง</button>
-      ${view === 'shops' ? '' : `<select id="mk-sort" aria-label="เรียงตาม">${options(SORTS, filter.sort)}</select>`}</div>
+      <button type="button" class="mb-link" id="mk-clear" hidden>ล้างตัวกรอง</button></div>
     <div id="mk-items"><div class="skel skel-row"></div><div class="skel skel-row"></div></div>
     <button type="button" class="mk-law" data-ldn-open><i class="ph-fill ph-warning-octagon"></i><span>ห้ามขายแมลงคุ้มครอง 20 ชนิด กดดูรายชื่อ</span></button>`;
   $('#mk-new').addEventListener('click', openCreate);
@@ -296,33 +302,31 @@ function showList() {
   root.querySelectorAll('.mk-kind').forEach(b => b.addEventListener('click', () => {
     filter.beetle = b.dataset.b;
     root.querySelectorAll('.mk-kind').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-    view === 'shops' ? renderShops() : loadItems();
+    refresh();
   }));
   root.querySelectorAll('.mk-view button').forEach(b => b.addEventListener('click', () => {
     if (b.dataset.v === view) return;
     view = b.dataset.v;
     showList();
   }));
-  if (view === 'shops') {
-    $('#mk-q').addEventListener('input', e => { filter.q = e.target.value; renderShops(); });
-    loadShops();
-    return;
+  const shopView = view === 'shops';
+  if (!shopView) {
+    $('#mk-fcat').addEventListener('change', e => { filter.cat = e.target.value; loadItems(); });
+    $('#mk-sort').addEventListener('change', e => { filter.sort = e.target.value; loadItems(); });
   }
-  $('#mk-fcat').addEventListener('change', e => { filter.cat = e.target.value; loadItems(); });
-  $('#mk-sort').addEventListener('change', e => { filter.sort = e.target.value; loadItems(); });
   $('#mk-fprice').addEventListener('change', e => {
     filter.price = e.target.value;
     $('#mk-range').hidden = filter.price !== 'custom';
     if (filter.price === 'custom') $('#mk-min').focus();
-    loadItems();
+    refresh();
   });
   let wait = null;
   [['#mk-q', 'q'], ['#mk-min', 'min'], ['#mk-max', 'max']].forEach(([sel, key]) => $(sel).addEventListener('input', e => {
     filter[key] = e.target.value;
     clearTimeout(wait);
-    wait = setTimeout(loadItems, 300);
+    wait = setTimeout(refresh, shopView ? 0 : 300);
   }));
-  loadItems();
+  shopView ? loadShops() : loadItems();
 }
 
 /* ================= หน้ารายละเอียด ================= */
