@@ -143,6 +143,9 @@ async function loadNotes() {
     n.id = a.id;
     if (!seen.has(n.key)) notes.items.push(n);
   }
+  /* ถาม-ตอบ (js/questions.js) ขึ้นก่อน เพราะมีคนรอคำตอบอยู่ */
+  const qa = await window.ldQA.loadNotes(p.id).catch(() => []);
+  notes.items.unshift(...qa.filter(n => !seen.has(n.key)));
 }
 function notesHTML() {
   if (!notes.items.length) return '';
@@ -150,13 +153,16 @@ function notesHTML() {
     <div class="au-notes-head"><b><i class="ph-fill ph-bell-ringing"></i> แจ้งเตือน (${notes.items.length})</b>
       <button type="button" class="mb-link" id="au-notes-clear">ปิดทั้งหมด</button></div>
     ${notes.items.map(n => `<div class="au-note-row au-note-${n.type}">
-      <a href="#auction/${esc(n.id)}" data-key="${esc(n.key)}"><i class="ph-fill ${n.icon}"></i><span>${esc(n.text)}</span></a>
+      <a href="#${esc(n.href || 'auction/' + n.id)}" data-key="${esc(n.key)}"${n.qa ? ` data-qa="${esc(n.id)}"` : ''}><i class="ph-fill ${n.icon}"></i><span>${esc(n.text)}</span></a>
       <button type="button" class="au-note-x" data-key="${esc(n.key)}" aria-label="ปิดแจ้งเตือนนี้">&times;</button></div>`).join('')}
   </section>`;
 }
 function bindNotes(root) {
   const drop = keys => { markSeen(keys); notes.items = notes.items.filter(n => !keys.includes(n.key)); };
-  root.querySelectorAll('.au-note-row a').forEach(a => a.addEventListener('click', () => drop([a.dataset.key])));
+  root.querySelectorAll('.au-note-row a').forEach(a => a.addEventListener('click', () => {
+    if (a.dataset.qa) window.ldQA.jump(a.dataset.qa);
+    drop([a.dataset.key]);
+  }));
   root.querySelectorAll('.au-note-x').forEach(b => b.addEventListener('click', () => { drop([b.dataset.key]); renderList(); }));
   const c = root.querySelector('#au-notes-clear');
   if (c) c.addEventListener('click', () => { drop(notes.items.map(n => n.key)); renderList(); });
@@ -304,7 +310,7 @@ function readyToBid(errEl) {
 }
 
 function renderDetail(a, bids) {
-  const root = $('#auction-root');
+  const root = $('#au-live');
   const p = me();
   const ended = isEnded(a);
   const mineSeller = p && p.id === a.seller_id;
@@ -360,6 +366,7 @@ function renderDetail(a, bids) {
           <div><small>${ended ? 'ปิดเมื่อ' : 'ปิดใน'}</small><b ${ended ? '' : `data-ends="${esc(a.ends_at)}"`}>${ended ? fmtDate(a.ends_at) : leftText(a.ends_at)}</b></div>
         </div>
         <div class="au-actions">${action}</div>
+        ${mineSeller || ended ? '' : '<button type="button" class="btn ghost qa-jump"><i class="ph ph-chat-circle-dots"></i>ถามผู้ขาย</button>'}
         <p class="au-fine">ขั้นบิด ${baht(a.min_increment)} · บิดได้ครั้งละไม่เกิน +${baht(raiseOf(a))} · ถ้ามีคนบิดใน 5 นาทีสุดท้าย ระบบต่อเวลาให้อีก 5 นาที · เว็บไม่ได้ถือเงิน ผู้ซื้อและผู้ขายติดต่อกันเองหลังปิดประมูล</p>
       </div>
     </div>
@@ -464,10 +471,14 @@ function openBidConfirm(a, amount) {
   });
 }
 
+/* #au-live วาดใหม่ทุก 10 วิ ส่วน #au-qa (ถาม-ตอบ) อยู่นอกกรอบนั้น คนที่กำลังพิมพ์คำถามจึงไม่ถูกขัด */
 async function refreshDetail(id) {
+  const live = $('#au-live');
+  const still = () => live && live.isConnected && current.arg === id;
   try {
     const { a, bids } = await fetchDetail(id);
-    if (!a) { $('#auction-root').innerHTML = '<div class="empty">ไม่พบรายการประมูลนี้</div>'; stopDetail(); return; }
+    if (!still()) return; /* เปลี่ยนหน้าไปแล้วระหว่างโหลด */
+    if (!a) { live.innerHTML = '<div class="empty">ไม่พบรายการประมูลนี้</div>'; stopDetail(); return; }
     const typing = document.activeElement && document.activeElement.id === 'au-amount';
     if (!typing) {
       /* อัปเดตราคาทุก 10 วิ แต่เก็บกรอบรูปเดิมไว้ ไม่โหลดรูปซ้ำ */
@@ -478,9 +489,10 @@ async function refreshDetail(id) {
       if (oldBox && box && oldBox.dataset.sig === sig) box.replaceWith(oldBox);
       else if (box) box.dataset.sig = sig;
     }
+    window.ldQA.mount($('#au-qa'), { kind: 'auction', id: a.id, sellerId: a.seller_id, open: !isEnded(a) });
     if (isEnded(a)) stopDetail();
   } catch (err) {
-    $('#auction-root').innerHTML = `<div class="empty">โหลดไม่สำเร็จ: ${esc(err.message)}</div>`;
+    if (still()) live.innerHTML = `<div class="empty">โหลดไม่สำเร็จ: ${esc(err.message)}</div>`;
   }
 }
 
@@ -498,8 +510,9 @@ async function shareAuction(a) {
 
 async function showDetail(id) {
   stopDetail();
-  $('#auction-root').innerHTML = '<div class="skel" style="height:320px"></div>';
+  $('#auction-root').innerHTML = '<div id="au-live"><div class="skel" style="height:320px"></div></div><div id="au-qa"></div>';
   await refreshDetail(id);
+  if (current.tab !== 'auction' || current.arg !== id || detailTimer) return;
   /* ดึงราคาล่าสุดทุก 10 วินาทีระหว่างเปิดหน้านี้ */
   detailTimer = setInterval(() => { if (!document.hidden) refreshDetail(id); }, 10000);
 }
@@ -1013,7 +1026,7 @@ async function showProfile(id) {
 
 /* แท็บตลาด (js/market.js) ใช้ชิ้นส่วนเดียวกับหน้าประมูล */
 window.ldAu = { CATEGORIES, MAX_PHOTOS, esc, baht, nameOf, photoHTML, galleryHTML, bindGallery,
-  avatarHTML, contactHTML, needTwbModal, photoPicker, uploadPhotos, closeModal };
+  avatarHTML, contactHTML, needTwbModal, photoPicker, uploadPhotos, closeModal, fmtDate, markSeen };
 
 /* ================= เชื่อมกับแท็บ ================= */
 
