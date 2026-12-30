@@ -383,14 +383,17 @@ function renderDetail(l) {
         </a>
         <a class="btn ghost mk-toshop" href="#${shopHash(esc(l.seller_id))}"><i class="ph ph-storefront"></i>ดูทุกรายการในร้านนี้</a>
         <div class="au-actions">${action}</div>
+        ${mine || l.status === 'sold' ? '' : '<button type="button" class="btn ghost qa-jump"><i class="ph ph-chat-circle-dots"></i>ถามผู้ขาย</button>'}
       </div>
     </div>
     <div class="au-detail-lower">
       <section class="au-box"><h2>รายละเอียด</h2>
         <p class="au-desc">${l.description ? `<span data-no-tr>${esc(l.description)}</span>` : '<span style="color:var(--text-3)">ผู้ขายไม่ได้ใส่รายละเอียด</span>'}</p>
         <p class="au-fine" style="margin-top:12px"><span>โพสต์เมื่อ</span> <span>${fmtDay(l.created_at)}</span></p></section>
-    </div>`;
+    </div>
+    <div id="mk-qa"></div>`;
   bindGallery(root, l);
+  window.ldQA.mount($('#mk-qa'), { kind: 'listing', id: l.id, sellerId: l.seller_id, open: l.status !== 'sold' });
   $('#mk-back').addEventListener('click', () => window.go(backTo));
   root.querySelectorAll('.mk-share').forEach(b => b.addEventListener('click', () => share(l)));
   root.querySelectorAll('.mk-status button').forEach(b => b.addEventListener('click', async () => {

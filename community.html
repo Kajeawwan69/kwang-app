@@ -846,6 +846,26 @@ button.mb-tile:hover,.mb-qa-tile:hover,.sc-card:hover,.mb-card:hover{box-shadow:
 .au-photo-add,.modal .au-photo-add{margin:0;font-weight:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1.5px dashed var(--border);color:var(--text-3);cursor:pointer;font-size:12px;text-align:center;padding:4px}
 .au-photo-add i{font-size:22px}
 .au-detail-photo{position:relative}
+.qa-jump{width:100%;justify-content:center}
+#au-qa,#mk-qa{margin-top:18px;scroll-margin-top:80px}
+.qa-form{display:flex;flex-direction:column;gap:8px}
+.qa-form textarea{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;resize:vertical;background:var(--surface);color:inherit}
+.qa-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.qa-foot small{margin-right:auto;font-size:12.5px;color:var(--text-3)}
+.qa-foot .btn{flex:none}
+.qa-list{list-style:none;margin:14px 0 0;padding:0}
+.qa-item{display:flex;gap:10px;padding:14px 0;border-top:1px solid var(--border)}
+.qa-mid{flex:1;min-width:0}
+.qa-head{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:14px}
+.qa-head .au-plink{font-weight:600}
+.qa-head small,.qa-wait{font-size:12.5px;color:var(--text-3)}
+.qa-head .mb-link{margin-left:auto}
+.qa-text{margin:2px 0 8px;font-size:15px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.qa-answer{padding:10px 14px;border-radius:14px;background:var(--surface-2)}
+.qa-answer b{color:var(--leaf-deep);font-weight:600}
+.qa-answer .qa-text{margin-bottom:0}
+.qa-none{margin:12px 0 0;font-size:14px;color:var(--text-3)}
+.qa-more{margin-top:8px}
 .au-notes{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:10px 12px;margin:0 0 14px}
 .au-notes-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:14.5px}
 .au-notes-head i{color:#c58a00}
@@ -853,7 +873,7 @@ button.mb-tile:hover,.mb-qa-tile:hover,.sc-card:hover,.mb-card:hover{box-shadow:
 .au-note-row a{flex:1;display:flex;gap:10px;align-items:center;padding:9px 2px;color:inherit;text-decoration:none;font-size:14px;line-height:1.45}
 .au-note-row a:hover span{text-decoration:underline}
 .au-note-row a i{font-size:20px;flex:none}
-.au-note-won a i{color:#c58a00}.au-note-sold a i{color:var(--leaf)}.au-note-outbid a i{color:#c0392b}
+.au-note-ask a i,.au-note-answer a i{color:var(--leaf)}.au-note-won a i{color:#c58a00}.au-note-sold a i{color:var(--leaf)}.au-note-outbid a i{color:#c0392b}
 .au-note-x{border:none;background:none;color:var(--text-3);font-size:20px;line-height:1;cursor:pointer;padding:4px 6px}
 .au-card-n{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;gap:3px;background:rgba(0,0,0,.55);color:#fff;font-size:11.5px;padding:2px 8px;border-radius:999px}
 .au-gal-nav{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;border:none;background:rgba(0,0,0,.45);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center}
@@ -1418,6 +1438,7 @@ body.sp-locked{overflow:hidden}
 <script src="js/scam-reports.js"></script>
 <script src="js/seller-credit.js"></script>
 <script src="js/auctions.js"></script>
+<script src="js/questions.js"></script>
 <script src="js/market.js"></script>
 <script src="js/admin-usage.js"></script>
 <script src="js/changelog.js"></script>
