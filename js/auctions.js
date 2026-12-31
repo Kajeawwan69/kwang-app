@@ -21,6 +21,10 @@ const CATEGORIES = ['ตัวเต็มวัย', 'ตัวอ่อน', '
 const MAX_PHOTOS = 5;
 const SELLER_SELECT = 'seller:profiles!auctions_seller_id_fkey(id, username, display_name, avatar_url, page_name, facebook_url, line_id, twb_code)';
 const LEADER_SELECT = 'leader:profiles!auctions_leader_id_fkey(id, username, display_name, avatar_url, page_name, facebook_url, line_id)';
+/* เลือกเฉพาะคอลัมน์ที่แต่ละหน้าใช้จริง (ประหยัดโควตา Supabase) เพิ่มของใหม่ในการ์ด/แถวแล้วต้องเพิ่มชื่อคอลัมน์ที่นี่ด้วย */
+const ROW_COLS = 'id, title, image_url, seller_id, leader_id, current_price, bid_count, buy_now_price, ends_at, cancelled';
+const CARD_COLS = `${ROW_COLS}, image_urls, category, description, seller_code, seller:profiles!auctions_seller_id_fkey(username, display_name)`;
+const DETAIL_COLS = `${ROW_COLS}, image_urls, category, description, seller_code, start_price, min_increment, max_raise, ${SELLER_SELECT}, ${LEADER_SELECT}`;
 
 /* ปิดด่วน: มีคนบิดถึงราคาปิดด่วน = จบทันที (ดูจากราคาด้วย เผื่อนาฬิกาเครื่องผู้ใช้ช้ากว่าเซิร์ฟเวอร์) */
 const boughtNow = a => !!a.buy_now_price && a.bid_count > 0 && a.current_price >= a.buy_now_price;
@@ -97,37 +101,64 @@ function statusBadge(a) {
 
 /* ================= รายการประมูล ================= */
 
-const list = { items: [], filter: 'live', loaded: false };
-let detailTimer = null;
+/* กลับมาหน้ารวมภายใน 1 นาที ใช้รายการเดิมที่โหลดไว้ ไม่ดึงซ้ำ */
+const LIST_TTL = 60 * 1000;
+const list = { items: [], filter: 'live', loaded: false, ended: false, at: 0, uid: null };
+const listStale = () => !list.loaded || Date.now() - list.at > LIST_TTL || list.uid !== ((me() || {}).id || null);
+const expireList = () => { list.at = 0; };
+const NOTE_DAYS = 14 * 24 * 3600 * 1000;
 
+/* ดึงเฉพาะรายการที่ยังเปิด + ของตัวเองที่เพิ่งปิด (ใช้ทำแจ้งเตือน) ส่วนที่ปิดแล้วทั้งหมดดึงตอนกดดู "ปิดแล้ว" เท่านั้น */
 async function loadAuctions() {
-  const { data, error } = await sb.from('auctions')
-    .select(`*, ${SELLER_SELECT}`)
-    .eq('cancelled', false)
-    .order('ends_at', { ascending: false }) /* ดึงรายการที่ยังเปิดและเพิ่งปิดก่อน (ถ้ามีเกิน 300 รายการ อันเก่ามากจะไม่ถูกดึง) */
-    .limit(300);
+  const p = me();
+  const now = new Date().toISOString();
+  let q = sb.from('auctions').select(CARD_COLS).eq('cancelled', false);
+  q = p
+    ? q.or(`ends_at.gt."${now}",and(ends_at.gt."${new Date(Date.now() - NOTE_DAYS).toISOString()}",or(leader_id.eq.${p.id},seller_id.eq.${p.id}))`)
+    : q.gt('ends_at', now);
+  const [{ data, error }] = await Promise.all([q.order('ends_at', { ascending: false }).limit(300), loadNotes(p)]);
   if (error) throw error;
-  list.items = (data || []).reverse();
-  list.loaded = true;
-  await loadNotes();
+  Object.assign(list, { items: (data || []).reverse(), loaded: true, ended: false, at: Date.now(), uid: p ? p.id : null });
+}
+async function loadEnded() {
+  const { data, error } = await sb.from('auctions').select(CARD_COLS)
+    .eq('cancelled', false).lte('ends_at', new Date().toISOString())
+    .order('ends_at', { ascending: false }).limit(300);
+  if (error) throw error;
+  const have = new Set(list.items.map(a => a.id));
+  list.items = [...list.items, ...(data || []).filter(a => !have.has(a.id))];
+  list.ended = true;
+}
+/* หน้ารายละเอียดได้ข้อมูลใหม่กว่า: อัปเดตในหน้ารวมที่เก็บไว้ด้วย ราคาจะได้ตรงกัน */
+function syncList(a) {
+  if (a.cancelled) { list.items = list.items.filter(x => x.id !== a.id); return; }
+  const item = list.items.find(x => x.id === a.id);
+  if (item) Object.assign(item, a);
 }
 
 /* ================= แจ้งเตือนในเว็บ: ชนะประมูล / ขายได้ / โดนบิดแซง ================= */
 /* คำนวณจากรายการที่โหลดมาแล้ว ไม่ต้องมีตารางเพิ่ม · กดปิดแล้วจำไว้ในเครื่อง (ถ้ามีคนบิดแซงรอบใหม่จะเตือนอีก) */
 const NOTE_KEY = 'ld-seen-notes';
-const notes = { items: [] };
+const notes = { items: [], mine: new Set(), qa: [] };
 const seenNotes = () => { try { return JSON.parse(localStorage.getItem(NOTE_KEY) || '[]'); } catch { return []; } };
 const markSeen = keys => {
   const all = [...new Set([...seenNotes(), ...keys])].slice(-300);
   try { localStorage.setItem(NOTE_KEY, JSON.stringify(all)); } catch {}
 };
-async function loadNotes() {
+async function loadNotes(p) {
+  const [{ data: bids }, qa] = p ? await Promise.all([
+    sb.from('auction_bids').select('auction_id').eq('bidder_id', p.id).order('created_at', { ascending: false }).limit(300),
+    window.ldQA.loadNotes(p.id).catch(() => []),
+  ]) : [{ data: [] }, []];
+  notes.mine = new Set((bids || []).map(b => b.auction_id));
+  notes.qa = qa;
+}
+function buildNotes() {
   const p = me();
   notes.items = [];
   if (!p) return;
-  const { data: bids } = await sb.from('auction_bids').select('auction_id').eq('bidder_id', p.id).order('created_at', { ascending: false }).limit(300);
-  const mine = new Set((bids || []).map(b => b.auction_id));
-  const recent = Date.now() - 14 * 24 * 3600 * 1000;
+  const mine = notes.mine;
+  const recent = Date.now() - NOTE_DAYS;
   const seen = new Set(seenNotes());
   for (const a of list.items) {
     const ended = isEnded(a);
@@ -144,8 +175,7 @@ async function loadNotes() {
     if (!seen.has(n.key)) notes.items.push(n);
   }
   /* ถาม-ตอบ (js/questions.js) ขึ้นก่อน เพราะมีคนรอคำตอบอยู่ */
-  const qa = await window.ldQA.loadNotes(p.id).catch(() => []);
-  notes.items.unshift(...qa.filter(n => !seen.has(n.key)));
+  notes.items.unshift(...notes.qa.filter(n => !seen.has(n.key)));
 }
 function notesHTML() {
   if (!notes.items.length) return '';
@@ -212,13 +242,13 @@ function renderList() {
     <div class="au-chips" role="group" aria-label="กรองรายการประมูล">
       ${chips.map(([k, l]) => `<button type="button" class="au-chip${list.filter === k ? ' on' : ''}" data-f="${esc(k)}">${esc(l)}</button>`).join('')}
     </div>
-    ${items.length ? `<div class="au-grid">${items.map(cardHTML).join('')}</div>` : `
+    ${list.filter === 'ended' && !list.ended ? '<div class="skel skel-row"></div><div class="skel skel-row"></div>' : items.length ? `<div class="au-grid">${items.map(cardHTML).join('')}</div>` : `
       <div class="mb-empty"><i class="ph-fill ph-gavel"></i>
-        <p>${list.items.length ? 'ยังไม่มีรายการในหมวดนี้' : 'ยังไม่มีรายการประมูล'}</p>
+        <p>${list.items.length || !list.ended ? 'ยังไม่มีรายการในหมวดนี้' : 'ยังไม่มีรายการประมูล'}</p>
         ${p && p.twb_code ? '<button type="button" class="btn primary" id="au-new-2">ลงประมูลรายการแรก</button>' : ''}
       </div>`}`;
   bindNotes(root);
-  root.querySelectorAll('.au-chip').forEach(b => b.addEventListener('click', () => { list.filter = b.dataset.f; renderList(); }));
+  root.querySelectorAll('.au-chip').forEach(b => b.addEventListener('click', () => { list.filter = b.dataset.f; showList(); }));
   $('#au-new').addEventListener('click', openCreate);
   const n2 = $('#au-new-2'); if (n2) n2.addEventListener('click', openCreate);
   const fb = $('#au-feat-bid'); if (fb) fb.addEventListener('click', () => window.go('auction/' + featured.id));
@@ -246,17 +276,59 @@ async function showList() {
   stopDetail();
   const root = $('#auction-root');
   if (!list.loaded) root.innerHTML = '<div class="skel skel-row"></div><div class="skel skel-row"></div>';
-  try { await loadAuctions(); renderList(); }
-  catch (err) { root.innerHTML = `<div class="empty">โหลดรายการประมูลไม่สำเร็จ: ${esc(err.message)}</div>`; }
+  const still = () => current.tab === 'auction' && !current.arg;
+  try {
+    if (listStale()) await loadAuctions();
+    if (!still()) return; /* เปิดรายการอื่นไปแล้วระหว่างโหลด */
+    buildNotes();
+    renderList();
+    if (list.filter !== 'ended' || list.ended) return;
+    await loadEnded();
+    if (still()) renderList();
+  } catch (err) { if (still()) root.innerHTML = `<div class="empty">โหลดรายการประมูลไม่สำเร็จ: ${esc(err.message)}</div>`; }
 }
 
 /* ================= หน้ารายละเอียด + บิด ================= */
 
-function stopDetail() { if (detailTimer) { clearInterval(detailTimer); detailTimer = null; } }
+/* ดึงราคาล่าสุดระหว่างเปิดหน้ารายการ: ทุก 30 วิ และทุก 10 วิช่วง 10 นาทีสุดท้าย
+   แต่ละรอบถามแค่แถวเดียวว่ามีอะไรเปลี่ยนไหม เปลี่ยนแล้วค่อยโหลดรายละเอียดกับประวัติบิด
+   หยุดเมื่อสลับไปแท็บอื่นหรือประมูลปิด กลับมาที่แท็บแล้วเช็กให้ทันที */
+const POLL_FAR = 30000, POLL_NEAR = 10000, NEAR_END = 10 * 60 * 1000;
+const PROBE = ['title', 'category', 'description', 'current_price', 'bid_count', 'leader_id', 'ends_at', 'cancelled'];
+const probeSig = a => JSON.stringify(PROBE.map(k => a[k]));
+let detailTimer = null;
+const watch = { id: null, a: null, sig: null, at: 0 };
+
+function stopDetail() { clearTimeout(detailTimer); watch.id = null; }
+function schedulePoll() {
+  clearTimeout(detailTimer);
+  if (!watch.id || document.hidden) return;
+  const left = watch.a ? new Date(watch.a.ends_at).getTime() - Date.now() : 0;
+  const wait = left > NEAR_END ? POLL_FAR : left > 0 ? Math.min(POLL_NEAR, left + 1000) : POLL_NEAR;
+  detailTimer = setTimeout(poll, wait);
+}
+async function poll() {
+  const id = watch.id;
+  if (!id || document.hidden) return;
+  watch.at = Date.now();
+  let changed = !watch.a || isEnded(watch.a);
+  if (!changed) {
+    const { data, error } = await sb.from('auctions').select(PROBE.join(', ')).eq('id', id).maybeSingle();
+    if (watch.id !== id) return;
+    changed = !error && (!data || probeSig(data) !== watch.sig);
+  }
+  if (changed) await refreshDetail(id);
+  if (watch.id === id) schedulePoll();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) clearTimeout(detailTimer);
+  else if (watch.id && Date.now() - watch.at >= POLL_NEAR) { clearTimeout(detailTimer); poll(); }
+  else schedulePoll();
+});
 
 async function fetchDetail(id) {
   const [{ data: a, error }, { data: bids }] = await Promise.all([
-    sb.from('auctions').select(`*, ${SELLER_SELECT}, ${LEADER_SELECT}`).eq('id', id).maybeSingle(),
+    sb.from('auctions').select(DETAIL_COLS).eq('id', id).maybeSingle(),
     sb.from('auction_bids').select('id, amount, created_at, bidder:profiles(id, username, display_name, avatar_url)')
       .eq('auction_id', id).order('amount', { ascending: false }).limit(50),
   ]);
@@ -392,6 +464,7 @@ function renderDetail(a, bids) {
     const { error } = await sb.rpc('cancel_auction', { p_auction_id: a.id });
     if (error) { toast(error.message); return; }
     toast('ยกเลิกแล้ว');
+    expireList();
     window.go('auction');
   });
   const buy = $('#au-buynow');
@@ -462,6 +535,7 @@ function openBidConfirm(a, amount) {
     try { ({ error } = await sb.rpc('place_bid', { p_auction_id: a.id, p_amount: amount })); }
     catch (err) { error = err; }
     close();
+    expireList();
     toast(error ? error.message : buying ? `ปิดด่วนสำเร็จ คุณชนะที่ ${baht(amount)}` : `บิด ${baht(amount)} แล้ว`);
     if (location.hash !== '#auction/' + a.id) return;
     await refreshDetail(a.id);
@@ -471,7 +545,7 @@ function openBidConfirm(a, amount) {
   });
 }
 
-/* #au-live วาดใหม่ทุก 10 วิ ส่วน #au-qa (ถาม-ตอบ) อยู่นอกกรอบนั้น คนที่กำลังพิมพ์คำถามจึงไม่ถูกขัด */
+/* #au-live วาดใหม่เมื่อราคาเปลี่ยน ส่วน #au-qa (ถาม-ตอบ) อยู่นอกกรอบนั้น คนที่กำลังพิมพ์คำถามจึงไม่ถูกขัด */
 async function refreshDetail(id) {
   const live = $('#au-live');
   const still = () => live && live.isConnected && current.arg === id;
@@ -479,12 +553,15 @@ async function refreshDetail(id) {
     const { a, bids } = await fetchDetail(id);
     if (!still()) return; /* เปลี่ยนหน้าไปแล้วระหว่างโหลด */
     if (!a) { live.innerHTML = '<div class="empty">ไม่พบรายการประมูลนี้</div>'; stopDetail(); return; }
+    syncList(a);
+    watch.at = Date.now();
     const typing = document.activeElement && document.activeElement.id === 'au-amount';
     if (!typing) {
-      /* อัปเดตราคาทุก 10 วิ แต่เก็บกรอบรูปเดิมไว้ ไม่โหลดรูปซ้ำ */
+      /* อัปเดตราคา แต่เก็บกรอบรูปเดิมไว้ ไม่โหลดรูปซ้ำ */
       const sig = a.id + '|' + JSON.stringify(photosOf(a));
       const oldBox = document.querySelector('.au-detail-photo');
       renderDetail(a, bids);
+      Object.assign(watch, { a, sig: probeSig(a) });
       const box = document.querySelector('.au-detail-photo');
       if (oldBox && box && oldBox.dataset.sig === sig) box.replaceWith(oldBox);
       else if (box) box.dataset.sig = sig;
@@ -492,6 +569,7 @@ async function refreshDetail(id) {
     window.ldQA.mount($('#au-qa'), { kind: 'auction', id: a.id, sellerId: a.seller_id, open: !isEnded(a) });
     if (isEnded(a)) stopDetail();
   } catch (err) {
+    watch.sig = null; /* รอบถัดไปโหลดใหม่ทั้งหน้า ไม่ค้างที่ข้อความนี้ */
     if (still()) live.innerHTML = `<div class="empty">โหลดไม่สำเร็จ: ${esc(err.message)}</div>`;
   }
 }
@@ -511,10 +589,9 @@ async function shareAuction(a) {
 async function showDetail(id) {
   stopDetail();
   $('#auction-root').innerHTML = '<div id="au-live"><div class="skel" style="height:320px"></div></div><div id="au-qa"></div>';
-  await refreshDetail(id);
-  if (current.tab !== 'auction' || current.arg !== id || detailTimer) return;
-  /* ดึงราคาล่าสุดทุก 10 วินาทีระหว่างเปิดหน้านี้ */
-  detailTimer = setInterval(() => { if (!document.hidden) refreshDetail(id); }, 10000);
+  Object.assign(watch, { id, a: null, sig: null, at: Date.now() });
+  await refreshDetail(id); /* ปิดแล้วหรือไม่พบรายการ จะเรียก stopDetail เอง */
+  if (watch.id === id) schedulePoll();
 }
 
 /* ================= ลงประมูลใหม่ ================= */
@@ -763,7 +840,7 @@ async function showProfile(id) {
   if (error || !p) { root.innerHTML = '<div class="empty">ไม่พบโปรไฟล์นี้</div>'; return; }
 
   const [{ data: selling }, { data: myBids }, { data: rating }, { data: won }, { data: listings }] = await Promise.all([
-    sb.from('auctions').select('*').eq('seller_id', p.id).eq('cancelled', false).order('created_at', { ascending: false }).limit(100),
+    sb.from('auctions').select(ROW_COLS).eq('seller_id', p.id).eq('cancelled', false).order('created_at', { ascending: false }).limit(100),
     isMe ? sb.from('auction_bids').select('auction_id').eq('bidder_id', p.id).limit(500) : Promise.resolve({ data: [] }),
     p.twb_code ? sb.from('seller_rating_summary').select('*').eq('seller_code', p.twb_code).maybeSingle() : Promise.resolve({ data: null }),
     sb.from('auctions').select('id, ends_at').eq('leader_id', p.id).eq('cancelled', false).lte('ends_at', new Date().toISOString()),
@@ -773,7 +850,7 @@ async function showProfile(id) {
   let bidding = [];
   if (isMe && myBids && myBids.length) {
     const ids = [...new Set(myBids.map(b => b.auction_id))];
-    const { data } = await sb.from('auctions').select('*').in('id', ids).order('ends_at', { ascending: true });
+    const { data } = await sb.from('auctions').select(ROW_COLS).in('id', ids).order('ends_at', { ascending: true });
     bidding = data || [];
   }
   /* ยอดซื้อปีนี้ (เฉพาะโปรไฟล์ตัวเอง): รายการที่ปิดแล้วและเราเป็นผู้ชนะ ตั้งแต่ 1 ม.ค. ปีนี้ (เวลาในเครื่อง) */
@@ -1026,7 +1103,7 @@ async function showProfile(id) {
 
 /* แท็บตลาด (js/market.js) ใช้ชิ้นส่วนเดียวกับหน้าประมูล */
 window.ldAu = { CATEGORIES, MAX_PHOTOS, esc, baht, nameOf, photoHTML, galleryHTML, bindGallery,
-  avatarHTML, contactHTML, needTwbModal, photoPicker, uploadPhotos, closeModal, fmtDate, markSeen };
+  avatarHTML, contactHTML, needTwbModal, photoPicker, uploadPhotos, closeModal, fmtDate, markSeen, expireList };
 
 /* ================= เชื่อมกับแท็บ ================= */
 
@@ -1041,7 +1118,7 @@ window.addEventListener('tab-shown', e => {
 window.addEventListener('profile-updated', () => {
   if (current.tab === 'profile' && !current.arg) showProfile(null);
   else if (current.tab === 'auction' && current.arg) refreshDetail(current.arg);
-  else if (current.tab === 'auction' && list.loaded) loadNotes().then(renderList);
+  else if (current.tab === 'auction') showList();
 });
 
 })();
