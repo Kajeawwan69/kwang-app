@@ -24,7 +24,7 @@ const LEADER_SELECT = 'leader:profiles!auctions_leader_id_fkey(id, username, dis
 /* เลือกเฉพาะคอลัมน์ที่แต่ละหน้าใช้จริง (ประหยัดโควตา Supabase) เพิ่มของใหม่ในการ์ด/แถวแล้วต้องเพิ่มชื่อคอลัมน์ที่นี่ด้วย */
 const ROW_COLS = 'id, title, image_url, seller_id, leader_id, current_price, bid_count, buy_now_price, ends_at, cancelled';
 const CARD_COLS = `${ROW_COLS}, image_urls, category, description, seller_code, seller:profiles!auctions_seller_id_fkey(username, display_name)`;
-const DETAIL_COLS = `${ROW_COLS}, image_urls, category, description, seller_code, start_price, min_increment, max_raise, ${SELLER_SELECT}, ${LEADER_SELECT}`;
+const DETAIL_COLS = `${ROW_COLS}, image_urls, category, description, seller_code, start_price, min_increment, max_raise, hard_close, ${SELLER_SELECT}, ${LEADER_SELECT}`;
 
 /* ปิดด่วน: มีคนบิดถึงราคาปิดด่วน = จบทันที (ดูจากราคาด้วย เผื่อนาฬิกาเครื่องผู้ใช้ช้ากว่าเซิร์ฟเวอร์) */
 const boughtNow = a => !!a.buy_now_price && a.bid_count > 0 && a.current_price >= a.buy_now_price;
@@ -291,27 +291,31 @@ async function showList() {
 /* ================= หน้ารายละเอียด + บิด ================= */
 
 /* ดึงราคาล่าสุดระหว่างเปิดหน้ารายการ: ทุก 30 วิ และทุก 10 วิช่วง 10 นาทีสุดท้าย
+   แบบปิดตรงเวลา: นาทีสุดท้ายถี่ขึ้นเป็นทุก 3 วิ เพราะไม่มีเวลาต่อให้เห็นราคาใหม่ทัน (เพิ่มราว 14 คำขอต่อคนต่อรายการ)
    แต่ละรอบถามแค่แถวเดียวว่ามีอะไรเปลี่ยนไหม เปลี่ยนแล้วค่อยโหลดรายละเอียดกับประวัติบิด
    หยุดเมื่อสลับไปแท็บอื่นหรือประมูลปิด กลับมาที่แท็บแล้วเช็กให้ทันที */
 const POLL_FAR = 30000, POLL_NEAR = 10000, NEAR_END = 10 * 60 * 1000;
+const POLL_LAST = 3000, LAST_MIN = 60 * 1000;
 const PROBE = ['title', 'category', 'description', 'current_price', 'bid_count', 'leader_id', 'ends_at', 'cancelled'];
 const probeSig = a => JSON.stringify(PROBE.map(k => a[k]));
 let detailTimer = null;
-const watch = { id: null, a: null, sig: null, at: 0 };
+const watch = { id: null, a: null, sig: null, at: 0, stale: false };
+const typingBid = () => !!document.activeElement && document.activeElement.id === 'au-amount';
 
 function stopDetail() { clearTimeout(detailTimer); watch.id = null; }
 function schedulePoll() {
   clearTimeout(detailTimer);
   if (!watch.id || document.hidden) return;
   const left = watch.a ? new Date(watch.a.ends_at).getTime() - Date.now() : 0;
-  const wait = left > NEAR_END ? POLL_FAR : left > 0 ? Math.min(POLL_NEAR, left + 1000) : POLL_NEAR;
+  let wait = left > NEAR_END ? POLL_FAR : left > 0 ? Math.min(POLL_NEAR, left + 1000) : POLL_NEAR;
+  if (left > 0 && watch.a.hard_close) wait = left <= LAST_MIN ? Math.min(POLL_LAST, left + 1000) : Math.min(wait, left - LAST_MIN + 100);
   detailTimer = setTimeout(poll, wait);
 }
 async function poll() {
   const id = watch.id;
   if (!id || document.hidden) return;
   watch.at = Date.now();
-  let changed = !watch.a || isEnded(watch.a);
+  let changed = !watch.a || isEnded(watch.a) || (watch.stale && !typingBid());
   if (!changed) {
     const { data, error } = await sb.from('auctions').select(PROBE.join(', ')).eq('id', id).maybeSingle();
     if (watch.id !== id) return;
@@ -381,6 +385,17 @@ function readyToBid(errEl) {
   return true;
 }
 
+const bidLabel = a => `ราคาที่จะบิด (ขั้นต่ำ ${baht(minBid(a))} · สูงสุด ${baht(maxBid(a))})`;
+
+/* กติกาตอนท้ายที่ผู้ขายเลือก (บังคับจริงที่ place_bid) */
+const RULE_NOTE = {
+  extend: 'ถ้ามีคนบิดใน 5 นาทีสุดท้าย เวลาปิดจะเลื่อนเป็น 5 นาทีนับจากบิดนั้น',
+  hard: 'บิดได้ถึงวินาทีสุดท้าย ไม่มีการต่อเวลา',
+};
+const ruleHTML = a => `<div class="au-rule">${a.hard_close
+  ? '<i class="ph-fill ph-timer"></i><div><b>ปิดตรงเวลา</b><span>' + RULE_NOTE.hard + '</span></div>'
+  : '<i class="ph-fill ph-clock-clockwise"></i><div><b>ต่อเวลา 5 นาที</b><span>' + RULE_NOTE.extend + '</span></div>'}</div>`;
+
 function renderDetail(a, bids) {
   const root = $('#au-live');
   const p = me();
@@ -410,7 +425,7 @@ function renderDetail(a, bids) {
   } else {
     action = `
       <form class="au-bid" id="au-bid-form">
-        <label for="au-amount">ราคาที่จะบิด (ขั้นต่ำ ${baht(minBid(a))} · สูงสุด ${baht(maxBid(a))})</label>
+        <label for="au-amount" id="au-amount-label">${bidLabel(a)}</label>
         <div class="au-bid-row">
           <input id="au-amount" type="number" inputmode="numeric" min="${minBid(a)}" max="${maxBid(a)}" step="1" value="${minBid(a)}" required>
           <button type="submit" class="btn au-gold" id="au-bid-btn">บิดเลย</button>
@@ -433,13 +448,14 @@ function renderDetail(a, bids) {
           <span><b>${esc(nameOf(a.seller))}</b><small><i class="ph-fill ph-seal-check"></i> ${esc(a.seller_code)} · ดูโปรไฟล์และรีวิว</small></span>
         </a>
         <div class="au-stats light">
-          <div><small>${a.bid_count ? 'ราคาตอนนี้' : 'ราคาเริ่ม'}</small><b class="green">${baht(a.current_price)}</b></div>
-          <div><small>จำนวนบิด</small><b>${a.bid_count}</b></div>
-          <div><small>${ended ? 'ปิดเมื่อ' : 'ปิดใน'}</small><b ${ended ? '' : `data-ends="${esc(a.ends_at)}"`}>${ended ? fmtDate(a.ends_at) : leftText(a.ends_at)}</b></div>
+          <div><small id="au-price-label">${a.bid_count ? 'ราคาตอนนี้' : 'ราคาเริ่ม'}</small><b class="green" id="au-price">${baht(a.current_price)}</b></div>
+          <div><small>จำนวนบิด</small><b id="au-count">${a.bid_count}</b></div>
+          <div><small>${ended ? 'ปิดเมื่อ' : 'ปิดใน'}</small><b id="au-left" ${ended ? '' : `data-ends="${esc(a.ends_at)}"`}>${ended ? fmtDate(a.ends_at) : leftText(a.ends_at)}</b></div>
         </div>
+        ${ended ? '' : ruleHTML(a)}
         <div class="au-actions">${action}</div>
         ${mineSeller || ended ? '' : '<button type="button" class="btn ghost qa-jump"><i class="ph ph-chat-circle-dots"></i>ถามผู้ขาย</button>'}
-        <p class="au-fine">ขั้นบิด ${baht(a.min_increment)} · บิดได้ครั้งละไม่เกิน +${baht(raiseOf(a))} · ถ้ามีคนบิดใน 5 นาทีสุดท้าย ระบบต่อเวลาให้อีก 5 นาที · เว็บไม่ได้ถือเงิน ผู้ซื้อและผู้ขายติดต่อกันเองหลังปิดประมูล</p>
+        <p class="au-fine">ขั้นบิด ${baht(a.min_increment)} · บิดได้ครั้งละไม่เกิน +${baht(raiseOf(a))} · เว็บไม่ได้ถือเงิน ผู้ซื้อและผู้ขายติดต่อกันเองหลังปิดประมูล</p>
       </div>
     </div>
     <div class="au-detail-lower">
@@ -545,6 +561,17 @@ function openBidConfirm(a, amount) {
   });
 }
 
+function livePrice(a) {
+  $('#au-price-label').textContent = a.bid_count ? 'ราคาตอนนี้' : 'ราคาเริ่ม';
+  $('#au-price').textContent = baht(a.current_price);
+  $('#au-count').textContent = a.bid_count;
+  const left = $('#au-left'), inp = $('#au-amount');
+  if (left) { left.dataset.ends = a.ends_at; left.textContent = leftText(a.ends_at); }
+  if (!inp) return;
+  inp.min = minBid(a); inp.max = maxBid(a);
+  $('#au-amount-label').textContent = bidLabel(a);
+}
+
 /* #au-live วาดใหม่เมื่อราคาเปลี่ยน ส่วน #au-qa (ถาม-ตอบ) อยู่นอกกรอบนั้น คนที่กำลังพิมพ์คำถามจึงไม่ถูกขัด */
 async function refreshDetail(id) {
   const live = $('#au-live');
@@ -555,13 +582,17 @@ async function refreshDetail(id) {
     if (!a) { live.innerHTML = '<div class="empty">ไม่พบรายการประมูลนี้</div>'; stopDetail(); return; }
     syncList(a);
     watch.at = Date.now();
-    const typing = document.activeElement && document.activeElement.id === 'au-amount';
-    if (!typing) {
+    if (typingBid() && watch.a && !isEnded(a)) {
+      /* กำลังพิมพ์ราคาอยู่: ไม่วาดฟอร์มใหม่ แค่อัปเดตราคาให้เห็น วาดเต็มรอบถัดไปหลังพิมพ์เสร็จ */
+      Object.assign(watch.a, a);
+      Object.assign(watch, { sig: probeSig(a), stale: true });
+      livePrice(watch.a);
+    } else {
       /* อัปเดตราคา แต่เก็บกรอบรูปเดิมไว้ ไม่โหลดรูปซ้ำ */
       const sig = a.id + '|' + JSON.stringify(photosOf(a));
       const oldBox = document.querySelector('.au-detail-photo');
       renderDetail(a, bids);
-      Object.assign(watch, { a, sig: probeSig(a) });
+      Object.assign(watch, { a, sig: probeSig(a), stale: false });
       const box = document.querySelector('.au-detail-photo');
       if (oldBox && box && oldBox.dataset.sig === sig) box.replaceWith(oldBox);
       else if (box) box.dataset.sig = sig;
@@ -589,7 +620,7 @@ async function shareAuction(a) {
 async function showDetail(id) {
   stopDetail();
   $('#auction-root').innerHTML = '<div id="au-live"><div class="skel" style="height:320px"></div></div><div id="au-qa"></div>';
-  Object.assign(watch, { id, a: null, sig: null, at: Date.now() });
+  Object.assign(watch, { id, a: null, sig: null, at: Date.now(), stale: false });
   await refreshDetail(id); /* ปิดแล้วหรือไม่พบรายการ จะเรียก stopDetail เอง */
   if (watch.id === id) schedulePoll();
 }
@@ -710,6 +741,9 @@ function openCreate() {
         <input id="au-ends" type="datetime-local">
         <p class="au-fine" style="margin:4px 0 0">เลือกได้ตั้งแต่ 1 ชั่วโมง ถึง 7 วันจากตอนนี้ (เวลาประเทศไทย)</p>
       </div>
+      <label for="au-rule">ถ้ามีคนบิดตอนใกล้ปิด</label>
+      <select id="au-rule"><option value="extend">ต่อเวลา 5 นาที</option><option value="hard">ปิดตรงเวลา</option></select>
+      <p class="au-fine" id="au-rule-note" style="margin:4px 0 0">${RULE_NOTE.extend}</p>
       <div class="err" id="au-err"></div>
       <div class="modal-actions"><button type="submit" class="btn primary" id="au-submit" style="flex:1">ลงประมูล</button></div>
     </form>
@@ -717,6 +751,7 @@ function openCreate() {
   $('#au-x').addEventListener('click', closeModal);
   $('#au-ov').addEventListener('click', e => { if (e.target.id === 'au-ov') closeModal(); });
   const files = photoPicker($('#au-submit'));
+  $('#au-rule').addEventListener('change', e => { $('#au-rule-note').textContent = RULE_NOTE[e.target.value]; });
   /* เวลาปิดแบบกำหนดเอง: datetime-local ใช้เวลาท้องถิ่นของเครื่อง */
   const localVal = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   $('#au-dur').addEventListener('change', () => {
@@ -771,6 +806,7 @@ function openCreate() {
         p_duration_hours: endsAt ? 24 : parseInt($('#au-dur').value, 10),
         p_ends_at: endsAt,
         ...(buyNow && { p_buy_now_price: buyNow }),
+        ...($('#au-rule').value === 'hard' && { p_hard_close: true }),
       });
       if (error) throw error;
       closeModal();

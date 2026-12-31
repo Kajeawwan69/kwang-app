@@ -49,7 +49,7 @@ window.LD_EN = {
   /* ---------- หน้าแรก (index) ---------- */
   "ประมูลด้วง ซื้อขายในตลาด ตั้งกระทู้ถามเรื่องการเลี้ยง และเช็ครหัสผู้ขายก่อนโอน ใช้ได้แล้ววันนี้ โดย PHUBAOKHAIDUANGBEETLES": "Bid on beetles, buy and sell in the market, ask about beetle care in the forum, and check seller codes before you pay. All open now, by PHUBAOKHAIDUANGBEETLES.",
   "ประมูล ซื้อขาย พูดคุย": "Bid, trade and talk beetles",
-  "บิดด้วงกับผู้ขายที่ยืนยันตัวตนแล้ว เห็นราคาและเวลาปิดชัดเจน มีคนบิดช่วงท้าย ระบบต่อเวลาให้": "Bid on beetles from verified sellers. Clear prices and closing times, and late bids extend the auction.",
+  "บิดด้วงกับผู้ขายที่ยืนยันตัวตนแล้ว เห็นราคา เวลาปิด และกติกาช่วงท้ายชัดเจนทุกรายการ": "Bid on beetles from verified sellers. Every auction clearly shows its price, end time and last-minute rule.",
   "ดูรายการประมูล": "See auctions",
   "ซื้อขายด้วงและอุปกรณ์แบบตั้งราคา ไม่ต้องรอประมูล เลือกดูตามชนิดด้วงและช่วงราคาได้": "Buy and sell beetles and gear at set prices, no auction needed. Filter by beetle type and price.",
   "ดูของในตลาด": "Browse the market",
@@ -177,7 +177,12 @@ window.LD_EN = {
   "ยังไม่มีคนบิด เป็นคนแรกเลย": "No bids yet. Be the first!",
   "ราคาที่จะบิด (ขั้นต่ำ {0} · สูงสุด {1})": "Your bid (min {0} · max {1})",
   "บิดเลย": "Place bid",
-  "ขั้นบิด {0} · บิดได้ครั้งละไม่เกิน +{1} · ถ้ามีคนบิดใน {2} นาทีสุดท้าย ระบบต่อเวลาให้อีก {3} นาที · เว็บไม่ได้ถือเงิน ผู้ซื้อและผู้ขายติดต่อกันเองหลังปิดประมูล": "Bid step {0} · max +{1} per bid · a bid in the last {2} minutes extends the auction by {3} minutes · the website does not hold money; buyer and seller arrange payment after the auction ends",
+  "ขั้นบิด {0} · บิดได้ครั้งละไม่เกิน +{1} · เว็บไม่ได้ถือเงิน ผู้ซื้อและผู้ขายติดต่อกันเองหลังปิดประมูล": "Bid step {0} · max +{1} per bid · the website does not hold money; buyer and seller arrange payment after the auction ends",
+  "ต่อเวลา {0} นาที": "Extends by {0} minutes",
+  "ถ้ามีคนบิดใน {0} นาทีสุดท้าย เวลาปิดจะเลื่อนเป็น {1} นาทีนับจากบิดนั้น": "A bid in the last {0} minutes moves the end time to {1} minutes after that bid",
+  "ปิดตรงเวลา": "Ends on time",
+  "บิดได้ถึงวินาทีสุดท้าย ไม่มีการต่อเวลา": "Bids count until the last second, with no extra time",
+  "ถ้ามีคนบิดตอนใกล้ปิด": "If someone bids near the end",
   "นี่คือรายการของคุณ": "This is your listing",
   "นี่คือรายการของคุณ · ยังไม่มีคนบิด": "This is your listing · no bids yet",
   "ยกเลิกรายการนี้": "Cancel this listing",
@@ -816,4 +821,5 @@ window.LD_EN = {
   "ตอบได้เฉพาะผู้ขายของรายการนี้ หรือคำถามอาจถูกลบไปแล้ว": "Only this item's seller can answer, or the question was deleted",
   "ลบได้เฉพาะคำถามของคุณที่ยังไม่มีคำตอบ": "You can only delete your own unanswered questions",
   "ถามผู้ขายได้จากหน้าประมูลและโพสต์ขายเลย ทุกคนเห็นคำถามและคำตอบ มีคำถามใหม่หรือผู้ขายตอบแล้วจะขึ้นในแจ้งเตือน": "Ask sellers directly on auctions and market listings. Everyone can see the answers, and new questions and answers show up in notifications",
+  "ตอนลงประมูล ผู้ขายเลือกได้ว่าถ้ามีคนบิดตอนใกล้ปิด จะต่อเวลา {0} นาทีเหมือนเดิม หรือปิดตรงเวลา กติกาของแต่ละรายการแสดงในหน้าประมูล": "When listing an auction, sellers can choose whether late bids extend it by {0} minutes as before, or it ends on time. Each auction page shows its rule",
 };
