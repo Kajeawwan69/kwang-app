@@ -103,12 +103,12 @@ function bind() {
       if (!window.confirm('ลบคำถามนี้? ลบแล้วกู้คืนไม่ได้')) return;
       const { error } = await sb.rpc('delete_question', { p_id: q.id });
       toast(error ? error.message : 'ลบแล้ว');
-      if (!error) load(v);
+      if (!error) { window.ldAu.expireList(); load(v); }
     });
     const form = li.querySelector('.qa-answer-form');
     if (form) bindForm(form, q.id, q.answer || '', async text => {
       const res = await sb.rpc('answer_question', { p_id: q.id, p_answer: text });
-      if (!res.error) { drafts.delete(q.id); v.answering = null; toast('ส่งคำตอบแล้ว'); await load(v); }
+      if (!res.error) { drafts.delete(q.id); v.answering = null; window.ldAu.expireList(); toast('ส่งคำตอบแล้ว'); await load(v); }
       return res;
     });
   });

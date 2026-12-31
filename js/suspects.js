@@ -182,10 +182,15 @@ window.ldModBox = async (el, p) => {
 };
 
 /* บัญชีที่ถูกระงับ: ปิดทั้งหน้าเว็บ เหลือแค่ช่องทางติดต่อแอดมิน
-   community.js เรียกก่อนวาดหน้าทุกครั้งที่โหลดผู้ใช้ ส่วนคนที่เปิดเว็บค้างไว้จะถูกตรวจซ้ำตอนเปลี่ยนหน้าหรือกลับมาที่แท็บ
+   community.js เรียกก่อนวาดหน้าทุกครั้งที่โหลดผู้ใช้ แต่ถามฐานข้อมูลครั้งเดียวต่อการเข้าเว็บ (จำผลว่าปกติไว้ในแท็บ 1 ชั่วโมง)
+   ถ้าถูกระงับระหว่างใช้งาน จะเห็นหน้านี้ตอนบิดหรือโพสต์ไม่ผ่าน (ldToast) หรือเข้าเว็บครั้งถัดไป
    (ถึงข้ามหน้านี้ไปได้ ฐานข้อมูลก็ยังไม่ให้บิดหรือโพสต์) */
 const ADMIN_LINE = 'https://line.me/ti/p/SIuKb2Al8O';
-let lockCheckedAt = 0;
+const LOCK_KEY = 'ld-lock-ok', LOCK_TTL = 3600 * 1000;
+const knownOk = id => {
+  try { const c = JSON.parse(sessionStorage.getItem(LOCK_KEY)); return !!c && c.id === id && Date.now() - c.at < LOCK_TTL; }
+  catch { return false; }
+};
 function setLock(reason) {
   const old = $('#sp-lock');
   if (old) old.remove();
@@ -208,18 +213,22 @@ function setLock(reason) {
   d.querySelector('.sp-lock-out').addEventListener('click', () => window.ldLogout());
   d.querySelector('.sp-lock-line').focus({ preventScroll: true });
 }
-async function checkLock() {
+async function checkLock(force) {
   const p = me();
   if (!p) { setLock(null); return; }
-  lockCheckedAt = Date.now();
+  if (!force && knownOk(p.id)) { if ($('#sp-lock')) setLock(null); return; }
   const { data, error } = await sb.from('account_suspensions').select('reason').eq('user_id', p.id).is('lifted_at', null).maybeSingle();
   if (error || !me() || me().id !== p.id) return;
+  try {
+    if (data) sessionStorage.removeItem(LOCK_KEY);
+    else sessionStorage.setItem(LOCK_KEY, JSON.stringify({ id: p.id, at: Date.now() }));
+  } catch {}
   if (data ? !$('#sp-lock') : $('#sp-lock')) setLock(data ? data.reason : null);
 }
 window.ldCheckLock = checkLock;
-const recheck = () => { if (me() && Date.now() - lockCheckedAt > 30000) checkLock(); };
-document.addEventListener('visibilitychange', () => { if (!document.hidden) recheck(); });
+/* คนที่ติดหน้าระงับอยู่ กลับมาที่แท็บแล้วเช็กใหม่ เผื่อแอดมินปลดให้แล้ว */
+document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#sp-lock')) checkLock(true); });
 
-window.addEventListener('tab-shown', e => { view.shown = e.detail.tab === 'suspects'; if (view.shown) show(); recheck(); });
+window.addEventListener('tab-shown', e => { view.shown = e.detail.tab === 'suspects'; if (view.shown) show(); });
 window.addEventListener('profile-updated', () => { if (view.shown) show(); });
 })();

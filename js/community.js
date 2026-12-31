@@ -131,7 +131,11 @@ window.ldFromAdmin = id => adminView.from === id;
 window.shareUrl = (kind, id) => `${location.origin}/${kind}/${String(id).replace(/-/g, '').slice(0, 10)}`;
 window.resizeImage = (f, d, q, t) => resizeImage(f, d, q, t);
 window.ldPrepareImage = f => prepareImage(f);
-window.ldToast = msg => toast(msg);
+window.ldToast = msg => {
+  toast(msg);
+  /* ข้อความจาก block_suspended() ในฐานข้อมูล: เพิ่งถูกระงับระหว่างใช้งาน ขึ้นหน้าระงับเลย */
+  if (String(msg).startsWith('บัญชีของคุณถูกระงับ') && window.ldCheckLock) window.ldCheckLock(true).catch(() => {});
+};
 window.refreshSession = () => refreshSession();
 
 /* ---------- auth ---------- */
@@ -157,7 +161,14 @@ async function ensureProfile(user) {
   }
 }
 
-async function refreshSession() {
+let refreshing = null;
+let booted = false; /* init() เริ่มแล้ว: การโหลดผู้ใช้ครั้งแรกเป็นหน้าที่ของ init() ที่เดียว */
+function refreshSession() {
+  const run = loadSession().finally(() => { if (refreshing === run) refreshing = null; });
+  refreshing = run;
+  return run;
+}
+async function loadSession() {
   const { data: { session } } = await sb.auth.getSession();
   state.user = session ? session.user : null;
   if (state.user) {
@@ -179,9 +190,14 @@ async function refreshSession() {
 /* เลื่อนไปทำหลัง callback จบ: เรียก sb.auth ข้างใน callback ตรงๆ จะค้าง (ข้อจำกัดของ supabase-js) */
 /* supabase-js ส่ง SIGNED_IN / TOKEN_REFRESHED ทุกครั้งที่สลับแท็บกลับมา: ข้ามถ้ายังเป็นคนเดิม ไม่งั้นหน้าจะรีเฟรชเอง */
 sb.auth.onAuthStateChange((event, session) => {
-  const sameUser = (session && session.user ? session.user.id : null) === (state.user ? state.user.id : null);
-  if (sameUser && event !== 'USER_UPDATED') return;
-  setTimeout(() => refreshSession(), 0);
+  const sameUser = () => (session && session.user ? session.user.id : null) === (state.user ? state.user.id : null);
+  if (sameUser() && event !== 'USER_UPDATED') return;
+  setTimeout(async () => {
+    if (!booted) return;
+    /* กำลังโหลดผู้ใช้อยู่แล้ว รอผลนั้นแทนการโหลดซ้ำ */
+    if (refreshing) await refreshing.catch(() => {});
+    if (!sameUser() || event === 'USER_UPDATED') refreshSession();
+  }, 0);
 });
 
 /* ฐานข้อมูลรับเฉพาะลิงก์ https:// (กันลิงก์ javascript: ที่ใช้หลอกคนกด) */
@@ -695,6 +711,7 @@ window.go = hash => {
 async function init() {
   document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => window.go(t.dataset.tab)));
   window.addEventListener('hashchange', route);
+  booted = true;
   await refreshSession();
   route();
 }
